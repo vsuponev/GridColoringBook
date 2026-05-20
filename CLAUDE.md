@@ -80,7 +80,7 @@ When adding new edit operations (e.g., a multi-cell tool), follow the same patte
 
 Three routes only: `/` (Gallery), `/d/:id` (Editor), `/d/:id/print` (Print). The `id` is a synthetic string from the store. The store auto-creates a record if you navigate to an unknown id with edits — see `createDrawing` flow in `Editor.tsx`.
 
-The theme attribute (`data-theme="dark"` on `<html>`) is **hydrated before the first React render** in [`src/main.tsx`](src/main.tsx). This avoids a light→dark flash. `useTheme` only runs inside ThemeToggle (currently only on the Gallery), so any global state coming from localStorage must be applied at boot, not in a hook.
+Theming is passive — the app follows the OS `prefers-color-scheme` setting via media queries in [`src/styles/tokens.css`](src/styles/tokens.css) and a few component CSS files. There is no in-app toggle and no `data-theme` attribute.
 
 ### Touch + canvas
 

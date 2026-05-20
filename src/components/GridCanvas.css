@@ -20,10 +20,6 @@
       radial-gradient(rgba(240, 232, 214, 0.04) 1px, transparent 1px);
   }
 }
-:root[data-theme='dark'] .grid-wrap {
-  background-image:
-    radial-gradient(rgba(240, 232, 214, 0.04) 1px, transparent 1px);
-}
 
 .grid-canvas {
   display: block;

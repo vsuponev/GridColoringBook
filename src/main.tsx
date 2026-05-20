@@ -8,14 +8,6 @@ import './styles/app.css';
 import './styles/print.css';
 import './components/Dialog.css';
 
-// Hydrate theme before the first render so we never flash light → dark.
-{
-  const stored = localStorage.getItem('gcb:theme');
-  if (stored === 'light' || stored === 'dark') {
-    document.documentElement.setAttribute('data-theme', stored);
-  }
-}
-
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

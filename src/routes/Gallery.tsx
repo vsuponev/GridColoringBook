@@ -6,7 +6,6 @@ import { ImportImageDialog } from '~/components/ImportImageDialog';
 import { ConfirmDialog } from '~/components/ConfirmDialog';
 import { emptyDocument } from '~/model/document';
 import { parse } from '~/model/gcp';
-import { ThemeToggle } from '~/components/ThemeToggle';
 import { createDrawing, deleteDrawing, duplicateDrawing, listDrawings, useStore } from '~/state/store';
 import type { Document } from 'shared/types';
 import './Gallery.css';
@@ -63,8 +62,6 @@ export function Gallery() {
         </div>
 
         <div className="brand-actions">
-          <ThemeToggle />
-
           <label className="btn btn-ghost" aria-label="Import .gcp">
             <span aria-hidden>↑</span>
             <span>Import .gcp</span>

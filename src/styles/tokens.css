@@ -114,30 +114,6 @@
   }
 }
 
-/* Manual theme overrides */
-:root[data-theme='light'] {
-  color-scheme: light;
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --paper: #211D17;
-  --paper-edge: #2A2520;
-  --paper-deep: #18140F;
-  --workspace: #1A1611;
-  --workspace-checker: rgba(240, 232, 214, 0.035);
-  --ink: #F0E8D6;
-  --ink-soft: #998A6E;
-  --ink-faint: #4D453A;
-  --ink-ghost: #2F2820;
-  --accent: #D69E72;
-  --accent-soft: #8F6F4D;
-  --accent-quiet: rgba(214, 158, 114, 0.16);
-  --shadow-card: 0 1px 0 #181410, 0 2px 6px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.35);
-  --shadow-pop: 0 1px 0 #181410, 0 8px 16px rgba(0, 0, 0, 0.4), 0 24px 48px rgba(0, 0, 0, 0.5);
-  --shadow-press: inset 0 1px 0 rgba(0, 0, 0, 0.4), inset 0 -1px 0 rgba(240, 232, 214, 0.06);
-  --paper-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.941  0 0 0 0 0.910  0 0 0 0 0.839  0 0 0 0.035 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;

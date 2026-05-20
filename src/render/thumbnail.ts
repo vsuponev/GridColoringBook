@@ -20,11 +20,8 @@ export function renderThumbnail(doc: Document, size = 240): string {
   const ox = Math.floor((size - gridW) / 2);
   const oy = Math.floor((size - gridH) / 2);
 
-  // Paper background — read live theme tokens if available
-  const docEl = document.documentElement;
-  const themeIsDark =
-    docEl.dataset.theme === 'dark' ||
-    (docEl.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  // Paper background — follow OS color-scheme preference
+  const themeIsDark = matchMedia('(prefers-color-scheme: dark)').matches;
 
   ctx.fillStyle = themeIsDark ? '#1A1611' : '#FAF4E4';
   ctx.fillRect(0, 0, size, size);
