@@ -1,0 +1,72 @@
+/* =====================================================================
+   Print stylesheet — pure black on white, swatch is the only color.
+   ===================================================================== */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 18mm 16mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+  }
+
+  body * { visibility: hidden; }
+  .print-root, .print-root * { visibility: visible; }
+
+  .print-root {
+    position: absolute;
+    inset: 0;
+    background: #ffffff;
+    color: #000000;
+    font-family: var(--font-body);
+  }
+
+  .print-title {
+    font-family: var(--font-display);
+    font-variation-settings: 'SOFT' 100, 'WONK' 0;
+    font-weight: 500;
+    font-size: 32pt;
+    text-align: center;
+    letter-spacing: -0.02em;
+    margin-bottom: 12mm;
+  }
+
+  .print-grid {
+    margin: 0 auto 12mm;
+    display: block;
+  }
+
+  .print-legend {
+    column-count: 2;
+    column-gap: 10mm;
+    font-size: 10pt;
+    line-height: 1.5;
+  }
+  .print-legend .legend-row {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    display: flex;
+    gap: 4mm;
+    margin-bottom: 2mm;
+  }
+  .print-legend .legend-swatch {
+    flex-shrink: 0;
+    width: 5mm;
+    height: 5mm;
+    border: 0.4mm solid #000;
+    margin-top: 0.5mm;
+  }
+  .print-legend .legend-label {
+    font-weight: 700;
+    margin-right: 2mm;
+    white-space: nowrap;
+  }
+  .print-legend .legend-coords {
+    font-family: var(--font-mono);
+    font-size: 9pt;
+  }
+}

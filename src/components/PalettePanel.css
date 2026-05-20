@@ -1,0 +1,138 @@
+.palette {
+  width: 260px;
+  flex-shrink: 0;
+  padding: var(--space-5);
+  background: var(--paper);
+  background-image: var(--paper-grain);
+  border-left: 1px solid var(--ink-faint);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.palette-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+}
+
+.swatch {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--radius-2);
+  background: var(--paper-edge);
+  padding: 4px;
+  transition: transform var(--t-quick) var(--ease-out),
+              box-shadow var(--t-quick) var(--ease-out);
+  cursor: pointer;
+}
+.swatch:hover { transform: translateY(-2px) scale(1.04); }
+.swatch:active { transform: translateY(0) scale(0.98); }
+
+.swatch-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--swatch);
+  border-radius: var(--radius-1);
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
+}
+
+/* White swatch needs a visible outline */
+.swatch-stroke {
+  position: absolute;
+  inset: 4px;
+  border-radius: var(--radius-1);
+  box-shadow: inset 0 0 0 1px var(--ink-faint);
+  pointer-events: none;
+}
+
+/* Signature two-tone ring on the active swatch */
+.swatch.is-active {
+  box-shadow:
+    0 0 0 3px var(--ring-inner),
+    0 0 0 5px var(--ring-outer);
+  transform: translateY(-2px) scale(1.04);
+  animation: ring-pop var(--t-slow) var(--ease-out);
+}
+
+.swatch-add {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-variation-settings: var(--fvar-soft);
+  font-size: 26px;
+  font-weight: 400;
+  background: transparent;
+  color: var(--ink-soft);
+  border: 2px dashed var(--ink-faint);
+}
+.swatch-add:hover {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--accent-quiet);
+}
+
+.palette-active {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--paper-edge);
+  border-radius: var(--radius-3);
+}
+.active-swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-2);
+  box-shadow:
+    inset 0 0 0 1px rgba(0,0,0,0.08),
+    0 0 0 3px var(--ring-inner),
+    0 0 0 5px var(--ring-outer);
+}
+.active-meta { display: flex; flex-direction: column; gap: 2px; }
+.active-eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--size-1);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.active-name {
+  font-family: var(--font-display);
+  font-variation-settings: var(--fvar-soft);
+  font-size: var(--size-4);
+  font-weight: 500;
+}
+
+/* Compact layout below the editor on small screens */
+@media (max-width: 900px) {
+  .palette {
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--ink-faint);
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+  }
+  .palette-header { display: none; }
+  .palette-grid {
+    flex: 1;
+    grid-template-columns: repeat(9, minmax(36px, 1fr));
+  }
+  .palette-active {
+    flex: 0 0 auto;
+    margin-top: 0;
+    background: transparent;
+    padding: 0;
+  }
+}

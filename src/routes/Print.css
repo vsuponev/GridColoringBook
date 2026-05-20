@@ -1,0 +1,100 @@
+.print-shell {
+  background: #f4ede0;
+  background-image: var(--paper-grain);
+  min-height: 100vh;
+  padding: var(--space-5);
+}
+
+.print-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  background: var(--paper);
+  background-image: var(--paper-grain);
+  border-radius: var(--radius-3);
+  box-shadow: var(--shadow-card);
+  margin: 0 auto var(--space-5);
+  max-width: 900px;
+}
+.print-toolbar-spacer { flex: 1; }
+
+.print-root {
+  background: #ffffff;
+  margin: 0 auto;
+  max-width: 800px;
+  padding: 48px 56px;
+  box-shadow: var(--shadow-pop);
+  border-radius: 4px;
+  color: #000;
+  font-family: var(--font-body);
+}
+
+.print-title {
+  font-family: var(--font-display);
+  font-variation-settings: 'SOFT' 100, 'WONK' 0;
+  font-weight: 500;
+  font-size: 36pt;
+  text-align: center;
+  letter-spacing: -0.02em;
+  margin: 0 0 36px;
+  color: #000;
+}
+
+.print-grid {
+  display: block;
+  margin: 0 auto 36px;
+}
+
+.print-legend {
+  column-count: 2;
+  column-gap: 32px;
+  font-size: 11pt;
+  line-height: 1.5;
+}
+.print-legend .legend-row {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-bottom: 6px;
+}
+.print-legend .legend-swatch {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #000;
+  margin-top: 3px;
+}
+.print-legend .legend-label {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.print-legend .legend-coords {
+  font-family: var(--font-mono);
+  font-size: 10pt;
+  color: #000;
+}
+
+.print-footnote {
+  margin-top: 32px;
+  text-align: center;
+  font-size: 9pt;
+  color: #555;
+  font-style: italic;
+}
+
+.print-shell-error {
+  min-height: 80vh;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: var(--space-4);
+}
+
+@media print {
+  .no-print { display: none !important; }
+  .print-shell { padding: 0; background: #fff !important; background-image: none !important; }
+  .print-root { box-shadow: none; max-width: 100%; padding: 0; border-radius: 0; }
+}

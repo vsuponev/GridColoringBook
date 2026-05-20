@@ -1,0 +1,170 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { GalleryCard } from '~/components/GalleryCard';
+import { NewDialog } from '~/components/NewDialog';
+import { emptyDocument } from '~/model/document';
+import { parse } from '~/model/gcp';
+import { ThemeToggle } from '~/components/ThemeToggle';
+import { createDrawing, deleteDrawing, duplicateDrawing, listDrawings, useStore } from '~/state/store';
+import './Gallery.css';
+
+export function Gallery() {
+  const navigate = useNavigate();
+  const drawings = useStore(() => listDrawings());
+  const [showNew, setShowNew] = useState(false);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+
+  const onCreate = (cols: number, rows: number, title: string) => {
+    const doc = emptyDocument(cols, rows, title);
+    const id = createDrawing(doc);
+    setShowNew(false);
+    navigate(`/d/${id}`);
+  };
+
+  const onImport = async (file: File) => {
+    try {
+      const text = await file.text();
+      const doc = parse(text);
+      const id = createDrawing(doc);
+      navigate(`/d/${id}`);
+    } catch (err) {
+      // eslint-disable-next-line no-alert
+      alert(`Could not read .gcp file: ${(err as Error).message}`);
+    }
+  };
+
+  // tilt seed for hand-placed feel (stable per id)
+  const tiltFor = (id: string) => {
+    let h = 0;
+    for (const c of id) h = ((h << 5) - h + c.charCodeAt(0)) | 0;
+    return ((h % 5) - 2) * 0.4;
+  };
+
+  return (
+    <div className="gallery-shell" onClick={() => menu && setMenu(null)}>
+      <header className="gallery-header">
+        <div className="brand">
+          <SwatchMark />
+          <div>
+            <span className="eyebrow">Grid Coloring Book</span>
+            <h1 className="brand-title">Drawings</h1>
+          </div>
+        </div>
+
+        <div className="brand-actions">
+          <ThemeToggle />
+
+          <label className="btn btn-ghost" aria-label="Import .gcp">
+            <span aria-hidden>↑</span>
+            <span>Import</span>
+            <input
+              type="file"
+              accept=".gcp,application/json"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) onImport(f);
+                e.currentTarget.value = '';
+              }}
+            />
+          </label>
+
+          <button type="button" className="btn btn-primary" onClick={() => setShowNew(true)}>
+            <span aria-hidden>+</span>
+            <span>New drawing</span>
+          </button>
+        </div>
+      </header>
+
+      <hr className="rule" />
+
+      <main className="gallery-grid-wrap">
+        {drawings.length === 0 ? (
+          <div className="gallery-empty">
+            <button className="gallery-card gallery-card-new empty-cta" onClick={() => setShowNew(true)}>
+              <div className="card-paper">
+                <div className="card-thumb">+</div>
+                <h3 className="card-title">Start your first drawing</h3>
+              </div>
+            </button>
+          </div>
+        ) : (
+          <div className="gallery-grid">
+            <button
+              type="button"
+              className="gallery-card gallery-card-new"
+              onClick={() => setShowNew(true)}
+            >
+              <div className="card-paper">
+                <div className="card-thumb">+</div>
+                <h3 className="card-title">New drawing</h3>
+              </div>
+            </button>
+
+            {drawings.map((d) => (
+              <GalleryCard
+                key={d.id}
+                id={d.id}
+                doc={d.doc}
+                updatedAt={d.updatedAt}
+                tilt={tiltFor(d.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  const x = 'clientX' in e ? e.clientX : 0;
+                  const y = 'clientY' in e ? e.clientY : 0;
+                  setMenu({ id: d.id, x, y });
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      <footer className="gallery-foot">
+        <span>{drawings.length} drawing{drawings.length === 1 ? '' : 's'}</span>
+        <span className="dot" aria-hidden>·</span>
+        <span className="mono">grid coloring book / v1</span>
+      </footer>
+
+      {showNew && <NewDialog onCreate={onCreate} onClose={() => setShowNew(false)} />}
+
+      {menu && (
+        <div
+          className="ctx-menu"
+          style={{ top: menu.y, left: menu.x }}
+          role="menu"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button role="menuitem" onClick={() => {
+            const id = duplicateDrawing(menu.id);
+            setMenu(null);
+            if (id) navigate(`/d/${id}`);
+          }}>Duplicate</button>
+          <button role="menuitem" onClick={() => {
+            navigate(`/d/${menu.id}`);
+            setMenu(null);
+          }}>Open</button>
+          <div className="dropdown-sep" />
+          <button role="menuitem" className="danger" onClick={() => {
+            // eslint-disable-next-line no-alert
+            if (confirm('Delete this drawing?')) deleteDrawing(menu.id);
+            setMenu(null);
+          }}>Delete</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Small palette-circle decorative mark next to the brand title. */
+function SwatchMark() {
+  const colors = ['#A56B3D', '#7AAE8A', '#D89C7F', '#345C7A'];
+  return (
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden>
+      <circle cx="14" cy="14" r="10" fill={colors[0]} />
+      <circle cx="26" cy="14" r="10" fill={colors[1]} opacity="0.92" />
+      <circle cx="14" cy="26" r="10" fill={colors[2]} opacity="0.92" />
+      <circle cx="26" cy="26" r="10" fill={colors[3]} opacity="0.92" />
+    </svg>
+  );
+}

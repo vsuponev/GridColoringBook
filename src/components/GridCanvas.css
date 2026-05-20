@@ -1,0 +1,44 @@
+.grid-wrap {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  place-items: stretch;
+  padding: var(--space-5);
+  background: var(--workspace);
+  background-image:
+    radial-gradient(rgba(42, 31, 18, 0.03) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
+  overflow: auto;
+}
+
+@media (prefers-color-scheme: dark) {
+  .grid-wrap {
+    background-image:
+      radial-gradient(rgba(240, 232, 214, 0.04) 1px, transparent 1px);
+  }
+}
+:root[data-theme='dark'] .grid-wrap {
+  background-image:
+    radial-gradient(rgba(240, 232, 214, 0.04) 1px, transparent 1px);
+}
+
+.grid-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  border-radius: var(--radius-2);
+}
+
+/* Custom cursors per tool */
+.tool-paint      { cursor: crosshair; }
+.tool-erase      { cursor: cell; }
+.tool-bucket     { cursor: pointer; }
+.tool-eyedropper { cursor: copy; }
+
+.is-erasing { cursor: cell !important; }

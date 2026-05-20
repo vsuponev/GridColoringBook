@@ -1,0 +1,258 @@
+/* =====================================================================
+   App-wide base styles. Paper textured surface, refined typography.
+   ===================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image: var(--paper-grain);
+  background-repeat: repeat;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--accent-quiet);
+  color: var(--ink);
+}
+
+/* Headings — Fraunces, soft */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  font-variation-settings: var(--fvar-soft);
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+h1 { font-size: var(--size-8); line-height: 1.05; letter-spacing: -0.02em; }
+h2 { font-size: var(--size-6); line-height: 1.15; }
+h3 { font-size: var(--size-5); line-height: 1.2; }
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+}
+
+a { color: var(--accent); }
+
+/* Reusable focus ring */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-1);
+}
+
+/* App shell */
+.app-shell {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ----- Tactile button: paper-card pressable ----- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--radius-3);
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: var(--size-3);
+  transition: transform var(--t-quick) var(--ease-out),
+              box-shadow var(--t-quick) var(--ease-out),
+              background var(--t-quick) var(--ease-out);
+  white-space: nowrap;
+  min-height: 44px;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-pop); }
+.btn:active { transform: translateY(0); box-shadow: var(--shadow-press); }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+.btn-primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.btn-primary:hover { background: var(--ink); color: var(--paper); }
+
+.btn-ghost {
+  background: transparent;
+  box-shadow: none;
+}
+.btn-ghost:hover {
+  background: var(--accent-quiet);
+  box-shadow: none;
+  transform: none;
+}
+
+/* Display label e.g. "Drawings" or "Editor" — soft serif */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--size-1);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* Workbook rule — paper-line underline */
+.rule {
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    var(--ink-faint) 12%,
+    var(--ink-faint) 88%,
+    transparent 100%
+  );
+  border: 0;
+  margin: 0;
+}
+
+/* ----- Modal / Dialog ----- */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(42, 31, 18, 0.4);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  padding: var(--space-4);
+  animation: backdrop-in var(--t-base) var(--ease-out);
+}
+@keyframes backdrop-in {
+  from { opacity: 0; backdrop-filter: blur(0); }
+  to { opacity: 1; backdrop-filter: blur(6px); }
+}
+
+.dialog {
+  background: var(--paper);
+  background-image: var(--paper-grain);
+  border-radius: var(--radius-4);
+  box-shadow: var(--shadow-pop);
+  padding: var(--space-6);
+  width: 100%;
+  max-width: 460px;
+  position: relative;
+  animation: dialog-in var(--t-slow) var(--ease-out);
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.dialog h2 {
+  margin-bottom: var(--space-2);
+}
+
+.dialog .dialog-body { margin: var(--space-4) 0 var(--space-5); }
+.dialog .dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.field label {
+  font-size: var(--size-2);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.field input[type="text"],
+.field input[type="number"],
+.field input[type="password"] {
+  background: var(--workspace);
+  border: 1px solid var(--ink-faint);
+  border-radius: var(--radius-2);
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-body);
+  transition: border-color var(--t-quick) var(--ease-out);
+}
+.field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-quiet);
+}
+.field input[type="color"] {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid var(--ink-faint);
+  border-radius: var(--radius-2);
+  cursor: pointer;
+  background: transparent;
+}
+
+/* ----- Toast ----- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-6);
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--paper);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  z-index: 60;
+  animation: toast-in var(--t-slow) var(--ease-out);
+}
+@keyframes toast-in {
+  from { transform: translate(-50%, 12px); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+.toast button {
+  font-weight: 700;
+  color: var(--accent-soft);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ----- Scrollbar polish ----- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-faint) transparent;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--ink-faint);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
