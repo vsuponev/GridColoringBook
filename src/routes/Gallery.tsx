@@ -2,17 +2,23 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GalleryCard } from '~/components/GalleryCard';
 import { NewDialog } from '~/components/NewDialog';
+import { ImportImageDialog } from '~/components/ImportImageDialog';
+import { ConfirmDialog } from '~/components/ConfirmDialog';
 import { emptyDocument } from '~/model/document';
 import { parse } from '~/model/gcp';
 import { ThemeToggle } from '~/components/ThemeToggle';
 import { createDrawing, deleteDrawing, duplicateDrawing, listDrawings, useStore } from '~/state/store';
+import type { Document } from 'shared/types';
 import './Gallery.css';
 
 export function Gallery() {
   const navigate = useNavigate();
   const drawings = useStore(() => listDrawings());
   const [showNew, setShowNew] = useState(false);
+  const [showImportImage, setShowImportImage] = useState(false);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const onCreate = (cols: number, rows: number, title: string) => {
     const doc = emptyDocument(cols, rows, title);
@@ -28,9 +34,14 @@ export function Gallery() {
       const id = createDrawing(doc);
       navigate(`/d/${id}`);
     } catch (err) {
-      // eslint-disable-next-line no-alert
-      alert(`Could not read .gcp file: ${(err as Error).message}`);
+      setImportError((err as Error).message);
     }
+  };
+
+  const onCreateFromImage = (doc: Document) => {
+    const id = createDrawing(doc);
+    setShowImportImage(false);
+    navigate(`/d/${id}`);
   };
 
   // tilt seed for hand-placed feel (stable per id)
@@ -56,7 +67,7 @@ export function Gallery() {
 
           <label className="btn btn-ghost" aria-label="Import .gcp">
             <span aria-hidden>↑</span>
-            <span>Import</span>
+            <span>Import .gcp</span>
             <input
               type="file"
               accept=".gcp,application/json"
@@ -68,6 +79,16 @@ export function Gallery() {
               }}
             />
           </label>
+
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => setShowImportImage(true)}
+            aria-label="Import image"
+          >
+            <span aria-hidden>▦</span>
+            <span>From image</span>
+          </button>
 
           <button type="button" className="btn btn-primary" onClick={() => setShowNew(true)}>
             <span aria-hidden>+</span>
@@ -128,6 +149,33 @@ export function Gallery() {
 
       {showNew && <NewDialog onCreate={onCreate} onClose={() => setShowNew(false)} />}
 
+      {showImportImage && (
+        <ImportImageDialog
+          onCreate={onCreateFromImage}
+          onClose={() => setShowImportImage(false)}
+        />
+      )}
+
+      {importError !== null && (
+        <ConfirmDialog
+          title="Could not read .gcp file"
+          message={importError}
+          cancelLabel={null}
+          onClose={() => setImportError(null)}
+        />
+      )}
+
+      {confirmDeleteId !== null && (
+        <ConfirmDialog
+          title="Delete this drawing?"
+          message="This cannot be undone."
+          confirmLabel="Delete"
+          danger
+          onConfirm={() => deleteDrawing(confirmDeleteId)}
+          onClose={() => setConfirmDeleteId(null)}
+        />
+      )}
+
       {menu && (
         <div
           className="ctx-menu"
@@ -146,8 +194,7 @@ export function Gallery() {
           }}>Open</button>
           <div className="dropdown-sep" />
           <button role="menuitem" className="danger" onClick={() => {
-            // eslint-disable-next-line no-alert
-            if (confirm('Delete this drawing?')) deleteDrawing(menu.id);
+            setConfirmDeleteId(menu.id);
             setMenu(null);
           }}>Delete</button>
         </div>

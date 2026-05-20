@@ -1,4 +1,7 @@
-// Canonical → friendly translation. Verbatim from desktop friendly_names.cpp.
+// Canonical → kid-friendly translation. Originally lifted from desktop
+// friendly_names.cpp; one entry diverges (aqua → "light blue" instead of
+// "cyan") because "cyan" isn't in a young child's color vocabulary, and
+// "light blue" completes a consistent dark/mid/light triple with navy/blue.
 
 const TABLE: Record<string, string> = {
   black:   'black',
@@ -12,7 +15,7 @@ const TABLE: Record<string, string> = {
   green:   'dark green',
   lime:    'green',
   teal:    'blue-green',
-  aqua:    'cyan',
+  aqua:    'light blue',
   navy:    'dark blue',
   blue:    'blue',
   purple:  'dark purple',

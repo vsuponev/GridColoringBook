@@ -1,0 +1,204 @@
+/* The default .dialog is sized for short forms (max-width: 460px). The
+   image-import dialog has a side-by-side preview row and a longer body, so
+   widen it via :has — modern browsers (Chrome 105+, Safari 15.4+, Firefox
+   121+) all support this. */
+.dialog:has(.import-previews),
+.dialog:has(.import-dropzone) {
+  max-width: 620px;
+  max-height: calc(100vh - var(--space-7));
+  overflow-y: auto;
+}
+
+.import-dropwrap {
+  position: relative;
+  /* Children own their own margins; this wrapper is just for drag scope. */
+}
+
+.import-dropwrap.is-dragging .import-dropzone {
+  border-color: var(--accent);
+  background: var(--accent-quiet);
+}
+
+.import-dropoverlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-3);
+  background: color-mix(in srgb, var(--paper) 75%, transparent);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-variation-settings: var(--fvar-soft);
+  font-size: var(--size-5);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  pointer-events: none;
+  z-index: 1;
+  animation: dropover-in var(--t-quick) var(--ease-out);
+}
+
+@keyframes dropover-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.import-hint {
+  margin: 0;
+  font-size: var(--size-2);
+  color: var(--ink-soft);
+}
+
+.import-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--ink-faint);
+  border-radius: var(--radius-3);
+  margin-top: var(--space-3);
+  background: var(--workspace);
+  transition: border-color var(--t-quick) var(--ease-out),
+              background var(--t-quick) var(--ease-out);
+}
+
+.import-error {
+  color: #B0392F;
+  font-size: var(--size-2);
+  margin: 0;
+}
+
+.import-status {
+  margin: var(--space-3) 0;
+  color: var(--ink-soft);
+  font-size: var(--size-2);
+}
+
+.import-previews {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-4);
+  align-items: start;
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.import-source,
+.import-result {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.import-source canvas,
+.import-result canvas {
+  background: var(--paper-deep);
+  border-radius: var(--radius-2);
+  box-shadow: var(--shadow-card);
+  max-width: 100%;
+  height: auto;
+  /* Preserve crisp cell edges on the grid preview */
+  image-rendering: pixelated;
+}
+
+.import-source canvas {
+  /* Source photo benefits from default smoothing */
+  image-rendering: auto;
+}
+
+.import-source figcaption,
+.import-result figcaption {
+  font-size: var(--size-1);
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  text-align: center;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--ink-faint);
+  border-radius: var(--radius-pill);
+  background: var(--paper-edge);
+  padding: 3px;
+  gap: 2px;
+  width: fit-content;
+}
+
+.seg-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: var(--size-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background var(--t-quick) var(--ease-out), color var(--t-quick) var(--ease-out);
+}
+
+.seg-btn:hover { color: var(--ink); }
+
+.seg-btn.is-active {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+
+.slider-field label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.slider-val {
+  font-family: var(--font-mono);
+  font-size: var(--size-1);
+  color: var(--ink-soft);
+}
+
+.slider-field input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: var(--space-2) 0;
+  font-size: var(--size-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.checkbox-row input { margin-top: 3px; }
+
+.checkbox-row em {
+  display: block;
+  color: var(--ink-soft);
+  font-style: normal;
+}
+
+.btn-small {
+  font-size: var(--size-1);
+  padding: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+  align-self: flex-start;
+}
+
+@media (max-width: 640px) {
+  .import-previews {
+    grid-template-columns: 1fr;
+  }
+  .import-source figcaption,
+  .import-result figcaption {
+    max-width: 100%;
+  }
+}

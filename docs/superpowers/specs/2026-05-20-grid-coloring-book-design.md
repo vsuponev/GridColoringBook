@@ -135,7 +135,7 @@ The server adds two metadata fields outside the payload — `id` (UUID) and `upd
 - **Bucket fill** — 4-connected flood fill.
 - **Eyedropper** — pick a cell's color.
 - **Undo / Redo** — one entry per mouse/touch stroke. `Ctrl+Z`, `Ctrl+Y` (or `Ctrl+Shift+Z`).
-- **16 default colors** with this canonical-to-friendly mapping (lifted verbatim from desktop `friendly_names.cpp` so the legend wording stays identical across platforms):
+- **16 default colors** with this canonical-to-friendly mapping (originally lifted from desktop `friendly_names.cpp`; one entry — `aqua` — was relabeled from "cyan" to "light blue" because the web app's audience skews younger and "cyan" isn't kid vocabulary. Canonical names are unchanged, so `.gcp` files still round-trip with the desktop):
 
 | Canonical | Hex | Friendly (UI label) |
 |---|---|---|
@@ -150,7 +150,7 @@ The server adds two metadata fields outside the payload — `id` (UUID) and `upd
 | green | `#008000` | dark green |
 | lime | `#00ff00` | green |
 | teal | `#008080` | blue-green |
-| aqua | `#00ffff` | cyan |
+| aqua | `#00ffff` | light blue |
 | navy | `#000080` | dark blue |
 | blue | `#0000ff` | blue |
 | purple | `#800080` | dark purple |

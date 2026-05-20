@@ -1,0 +1,321 @@
+/* =====================================================================
+   ColorEditDialog — paint-mixing tray.
+   Layout: left column carries the preview "blob" + hex tag; right column
+   carries the name field + a tip. Below, a paper-edged tray with the three
+   HSL slider strips. Below that, a row of curated quick-mix circles.
+   ===================================================================== */
+
+.cpicker {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  column-gap: var(--space-5);
+  row-gap: var(--space-5);
+  margin: var(--space-3) 0 var(--space-2);
+  align-items: start;
+}
+
+/* ---------------- preview "blob" + hex tag ---------------- */
+
+.cpicker-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cpicker-blob {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: var(--current, var(--accent));
+  /* signature two-tone ring + wet-paint inner shading + soft cast shadow */
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.10),
+    inset 0 -10px 18px rgba(0, 0, 0, 0.10),
+    inset 0  10px 18px rgba(255, 255, 255, 0.10),
+    0 0 0 4px var(--ring-inner),
+    0 0 0 6px var(--ring-outer),
+    0 14px 28px rgba(42, 31, 18, 0.14);
+  transition: background var(--t-base) var(--ease-out);
+  animation: cpicker-bob 4.5s var(--ease-in-out) infinite;
+  transform-origin: 50% 100%;
+}
+
+@keyframes cpicker-bob {
+  0%, 100% { transform: rotate(-1.4deg); }
+  50%      { transform: rotate( 1.4deg); }
+}
+
+/* a small "before" disc tucked at the top-right shoulder of the blob */
+.cpicker-before {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  /* paper-colored cuff + soft ink ring, so it reads as separate */
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 0 0 4px var(--ink-faint),
+    0 2px 4px rgba(42, 31, 18, 0.18);
+}
+
+.cpicker-hex {
+  font-family: var(--font-mono);
+  font-size: var(--size-2);
+  font-weight: 600;
+  letter-spacing: 0.10em;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--ink-faint);
+  border-radius: var(--radius-1);
+  padding: 5px 10px;
+  width: 10ch;
+  text-align: center;
+  text-transform: uppercase;
+  transition: border-color var(--t-quick) var(--ease-out),
+              box-shadow var(--t-quick) var(--ease-out);
+}
+.cpicker-hex:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-quiet);
+}
+
+/* ---------------- name + tip ---------------- */
+
+.cpicker-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cpicker-field input[type="text"] {
+  background: var(--workspace);
+  color: var(--ink);
+  border: 1px solid var(--ink-faint);
+  border-radius: var(--radius-2);
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--size-3);
+  transition: border-color var(--t-quick) var(--ease-out),
+              box-shadow var(--t-quick) var(--ease-out);
+}
+.cpicker-field input[type="text"]::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+.cpicker-field input[type="text"]:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-quiet);
+}
+
+.cpicker-eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--size-1);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.cpicker-tip {
+  font-family: var(--font-body);
+  font-size: var(--size-1);
+  color: var(--ink-soft);
+  margin: 4px 0 0;
+  line-height: 1.5;
+  max-width: 36ch;
+}
+
+/* ---------------- slider tray ---------------- */
+
+.cpicker-tray {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: var(--paper-edge);
+  background-image: var(--paper-grain);
+  border-radius: var(--radius-3);
+  box-shadow: var(--shadow-press);
+}
+
+.cslider {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr 3.8rem;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cslider-label {
+  font-family: var(--font-display);
+  font-variation-settings: 'SOFT' 60, 'WONK' 0;
+  font-size: var(--size-3);
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.cslider-value {
+  font-family: var(--font-mono);
+  font-size: var(--size-2);
+  color: var(--ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cslider-unit {
+  font-size: var(--size-1);
+  color: var(--ink-soft);
+  margin-left: 1px;
+}
+
+/* range input — track is the live gradient; thumb wears the current color
+   inside the signature two-tone ring at miniature scale */
+.cslider-input {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  width: 100%;
+  height: 32px;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+}
+
+.cslider-input::-webkit-slider-runnable-track {
+  height: 16px;
+  border-radius: 999px;
+  background: var(--track);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.18),
+    inset 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.cslider-input::-moz-range-track {
+  height: 16px;
+  border-radius: 999px;
+  background: var(--track);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.18),
+    inset 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.cslider-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--current, var(--paper));
+  border: 0;
+  margin-top: -3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12),
+    0 0 0 3px var(--ring-inner),
+    0 0 0 4px var(--ring-outer),
+    0 2px 6px rgba(42, 31, 18, 0.28);
+  cursor: grab;
+  transition: transform var(--t-quick) var(--ease-out);
+}
+.cslider-input::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--current, var(--paper));
+  border: 0;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12),
+    0 0 0 3px var(--ring-inner),
+    0 0 0 4px var(--ring-outer),
+    0 2px 6px rgba(42, 31, 18, 0.28);
+  cursor: grab;
+  transition: transform var(--t-quick) var(--ease-out);
+}
+
+.cslider-input:hover::-webkit-slider-thumb { transform: scale(1.10); }
+.cslider-input:hover::-moz-range-thumb     { transform: scale(1.10); }
+.cslider-input:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.15); }
+.cslider-input:active::-moz-range-thumb     { cursor: grabbing; transform: scale(1.15); }
+
+.cslider-input:focus { outline: none; }
+.cslider-input:focus::-webkit-slider-thumb {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12),
+    0 0 0 3px var(--ring-inner),
+    0 0 0 4px var(--ring-outer),
+    0 0 0 7px var(--accent-quiet),
+    0 2px 6px rgba(42, 31, 18, 0.28);
+}
+.cslider-input:focus::-moz-range-thumb {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12),
+    0 0 0 3px var(--ring-inner),
+    0 0 0 4px var(--ring-outer),
+    0 0 0 7px var(--accent-quiet),
+    0 2px 6px rgba(42, 31, 18, 0.28);
+}
+
+/* ---------------- quick-mix presets ---------------- */
+
+.cpicker-picks {
+  grid-column: 1 / -1;
+}
+
+.cpicker-pick-row {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.cpicker-pick {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.10),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.10),
+    0 1px 2px rgba(42, 31, 18, 0.14);
+  transition:
+    transform var(--t-quick) var(--ease-out),
+    box-shadow var(--t-base) var(--ease-out),
+    background-color var(--t-base) var(--ease-out);
+}
+
+.cpicker-pick:hover  { transform: translateY(-3px) scale(1.10); }
+.cpicker-pick:active { transform: translateY(0) scale(0.94); }
+
+.cpicker-pick.is-active {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.10),
+    0 0 0 3px var(--ring-inner),
+    0 0 0 4px var(--ring-outer),
+    0 2px 6px rgba(42, 31, 18, 0.20);
+  transform: translateY(-2px) scale(1.04);
+}
+
+/* ---------------- small screens ---------------- */
+
+@media (max-width: 540px) {
+  .cpicker {
+    grid-template-columns: 1fr;
+    row-gap: var(--space-4);
+  }
+  .cpicker-stage {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-4);
+  }
+  .cpicker-blob { width: 80px; height: 80px; }
+  .cslider {
+    grid-template-columns: 4.5rem 1fr 3rem;
+    gap: var(--space-2);
+  }
+  .cpicker-pick-row {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}

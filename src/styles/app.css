@@ -194,11 +194,18 @@ a { color: var(--accent); }
 .field input[type="number"],
 .field input[type="password"] {
   background: var(--workspace);
+  color: var(--ink);
   border: 1px solid var(--ink-faint);
   border-radius: var(--radius-2);
   padding: var(--space-3) var(--space-4);
   font-family: var(--font-body);
   transition: border-color var(--t-quick) var(--ease-out);
+}
+.field input[type="text"]::placeholder,
+.field input[type="number"]::placeholder,
+.field input[type="password"]::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
 }
 .field input:focus {
   outline: none;

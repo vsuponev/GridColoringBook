@@ -25,9 +25,3 @@
 
 .btn.danger { color: #B0392F; }
 .btn.danger:hover { color: #B0392F; background: rgba(176, 57, 47, 0.08); }
-
-.color-edit-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-}

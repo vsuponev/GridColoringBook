@@ -20,35 +20,60 @@
 .print-toolbar-spacer { flex: 1; }
 
 .print-root {
-  background: #ffffff;
   margin: 0 auto;
   max-width: 800px;
+  color: #000;
+  font-family: var(--font-body);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.print-page {
+  background: #ffffff;
   padding: 48px 56px;
   box-shadow: var(--shadow-pop);
   border-radius: 4px;
-  color: #000;
-  font-family: var(--font-body);
 }
 
-.print-title {
-  font-family: var(--font-display);
-  font-variation-settings: 'SOFT' 100, 'WONK' 0;
-  font-weight: 500;
-  font-size: 36pt;
-  text-align: center;
-  letter-spacing: -0.02em;
-  margin: 0 0 36px;
-  color: #000;
+.print-page-grid,
+.print-page-combined {
+  aspect-ratio: 8.5 / 11;
+  display: flex;
+  flex-direction: column;
+}
+
+.print-page-combined {
+  gap: var(--space-5);
+}
+/* Safety guard: if the JS measurement is off (subpixel rounding, late font
+   reflow), the grid still claims at least 75% of the page in combined mode
+   and any legend overflow spills outside — visible degradation, not silent. */
+.print-page-combined .print-grid-wrap {
+  min-height: 75%;
+}
+
+.print-page-legend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.print-grid-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .print-grid {
   display: block;
-  margin: 0 auto 36px;
+  max-width: 100%;
+  max-height: 100%;
 }
 
 .print-legend {
-  column-count: 2;
-  column-gap: 32px;
   font-size: 11pt;
   line-height: 1.5;
 }
@@ -68,17 +93,20 @@
   margin-top: 3px;
 }
 .print-legend .legend-label {
+  flex-shrink: 0;
   font-weight: 700;
   white-space: nowrap;
 }
 .print-legend .legend-coords {
+  flex: 1;
   font-family: var(--font-mono);
   font-size: 10pt;
   color: #000;
+  word-break: break-word;
 }
 
 .print-footnote {
-  margin-top: 32px;
+  margin: 0;
   text-align: center;
   font-size: 9pt;
   color: #555;
@@ -96,5 +124,24 @@
 @media print {
   .no-print { display: none !important; }
   .print-shell { padding: 0; background: #fff !important; background-image: none !important; }
-  .print-root { box-shadow: none; max-width: 100%; padding: 0; border-radius: 0; }
+  .print-root { max-width: 100%; gap: 0; }
+  .print-page {
+    box-shadow: none;
+    padding: 0;
+    border-radius: 0;
+  }
+  /* Combined mode: one sheet with grid (≥75%) + legend (≤25%) below. */
+  .print-page-combined {
+    aspect-ratio: auto;
+    height: 100vh;
+  }
+  /* Split mode: grid claims a full sheet; legend starts on the next page. */
+  .print-page-grid {
+    aspect-ratio: auto;
+    height: 100vh;
+    break-after: page;
+    page-break-after: always;
+  }
+  /* Let the legend flow over as many pages as it needs. */
+  .print-page-legend { gap: var(--space-4); }
 }
