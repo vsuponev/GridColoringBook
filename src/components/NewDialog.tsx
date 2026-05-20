@@ -8,7 +8,7 @@ type Props = {
   defaultRows?: number;
 };
 
-export function NewDialog({ onCreate, onClose, defaultCols = 14, defaultRows = 15 }: Props) {
+export function NewDialog({ onCreate, onClose, defaultCols = 16, defaultRows = 16 }: Props) {
   const [cols, setCols] = useState(defaultCols);
   const [rows, setRows] = useState(defaultRows);
   const [title, setTitle] = useState('New drawing');
@@ -16,7 +16,7 @@ export function NewDialog({ onCreate, onClose, defaultCols = 14, defaultRows = 1
   return (
     <Dialog title="New drawing" onClose={onClose}>
       <p className="dialog-lede">
-        Choose a size for your grid. Standard worksheets are around 14 × 15.
+        Choose a size for your grid. Standard worksheets are around 16 × 16.
       </p>
       <div className="dialog-body">
         <div className="field">

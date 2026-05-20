@@ -229,7 +229,7 @@ Gallery has an "Import `.gcp`" button (file input) — uploads the file payload 
 ## 14. Risks
 
 - **PDF fidelity from `pdf-lib`** — fonts are the trickiest part. The legend must wrap exactly like on screen. Mitigation: bundle a single sans-serif TTF (Inter) and use it for both screen and PDF so metrics match.
-- **Touch precision on small grids** — at 14×15 on a phone screen, individual cells may be < 24 px wide. Mitigation: enforce a minimum on-screen cell size (28 px) and allow horizontal scrolling rather than auto-shrinking.
+- **Touch precision on small grids** — at 16×16 on a phone screen, individual cells may be < 24 px wide. Mitigation: enforce a minimum on-screen cell size (28 px) and allow horizontal scrolling rather than auto-shrinking.
 - **SQLite + Docker on the Pi SD card** — heavy write workloads kill cards. Reality check: this app writes once per save (manual action), so write rate is negligible.
 - **Browser print page-break behavior with the legend** — long legends may split mid-line. Mitigation: `page-break-inside: avoid` on each color row.
 - **Long-press conflicting with mobile context menus** — some browsers show a long-press menu over images / canvas. Mitigation already in §7: `touch-action: none` on the canvas plus `preventDefault()` on `contextmenu`.

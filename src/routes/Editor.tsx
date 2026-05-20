@@ -39,7 +39,7 @@ export function Editor() {
   const initial = useMemo<Document>(() => {
     const d = getDrawing(id);
     if (d) return d.doc;
-    return emptyDocument(14, 15, 'Untitled');
+    return emptyDocument(16, 16, 'Untitled');
   }, [id]);
 
   const { value: doc, set: setDoc, replace, undo, redo, reset, canUndo, canRedo } = useUndoStack<Document>(initial);
