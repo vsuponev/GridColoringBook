@@ -1,8 +1,11 @@
 .editor-shell {
-  flex: 1;
+  /* A definite viewport height — NOT flex:1, whose 0% basis would let the
+     growable .app-shell stretch this to its content and break inner scrolling.
+     This locks the editor to the viewport so .grid-wrap scrolls internally. */
+  height: 100dvh;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  height: 100vh;
   overflow: hidden;
 }
 

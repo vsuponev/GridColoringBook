@@ -25,15 +25,27 @@ function readToken(name: string, fallback: string): string {
   return v || fallback;
 }
 
+/** Capture is best-effort: it can throw if the pointer is no longer active. */
+function capturePointer(target: EventTarget | null, pointerId: number): void {
+  try {
+    (target as HTMLElement | null)?.setPointerCapture?.(pointerId);
+  } catch {
+    /* pointer already released — safe to ignore */
+  }
+}
+
 const GUTTER = 28;
 const MIN_CELL = 28;
 const MAX_CELL = 56;
+/** Breathing room past the grid so the last row/column isn't flush to the canvas edge. */
+const MARGIN = 12;
 
 export function GridCanvas(props: Props) {
   const { doc, tool, activeIdx, onApply, onPickColor, onBucketFill, onHoverChange, onStrokeStart, onStrokeEnd } = props;
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [size, setSize] = useState({ w: 800, h: 600 });
+  // Viewport = the scroll container's content box (drives cell sizing + minimum canvas size).
+  const [viewport, setViewport] = useState({ w: 800, h: 600 });
   const [hover, setHover] = useState<{ col: number; row: number } | null>(null);
   const [forceErase, setForceErase] = useState(false);
   const longPressRef = useRef<{ timer: number | null; x: number; y: number }>({
@@ -42,29 +54,46 @@ export function GridCanvas(props: Props) {
   const strokeActiveRef = useRef(false);
   const lastCellRef = useRef<{ col: number; row: number } | null>(null);
 
+  // Active touch pointers (used to detect + track two-finger pan).
+  const touchPointsRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  // Current pan gesture, if any.
+  const panRef = useRef<{ mode: 'touch' | 'mouse' | null; lastX: number; lastY: number }>({
+    mode: null, lastX: 0, lastY: 0,
+  });
+
+  // Cell size: scale up to fill the viewport, but never below MIN_CELL — below that
+  // the grid simply grows past the viewport and the wrap scrolls.
   const cellSize = (() => {
-    const availW = Math.max(60, size.w - GUTTER - 16);
-    const availH = Math.max(60, size.h - GUTTER - 16);
+    const availW = Math.max(60, viewport.w - GUTTER - MARGIN);
+    const availH = Math.max(60, viewport.h - GUTTER - MARGIN);
     const fit = Math.floor(Math.min(availW / doc.cols, availH / doc.rows));
     return Math.max(MIN_CELL, Math.min(MAX_CELL, fit));
   })();
+
+  const gridW = doc.cols * cellSize;
+  const gridH = doc.rows * cellSize;
+  // Canvas is the larger of the viewport and the grid's intrinsic content size.
+  // When the grid is bigger than the viewport the canvas overflows the wrap,
+  // which (overflow: auto) turns into native scrollbars.
+  const canvasW = Math.max(viewport.w, GUTTER + gridW + MARGIN);
+  const canvasH = Math.max(viewport.h, GUTTER + gridH + MARGIN);
 
   // Sync canvas pixel size to CSS size + DPR
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.floor(size.w * dpr));
-    canvas.height = Math.max(1, Math.floor(size.h * dpr));
-    canvas.style.width = `${size.w}px`;
-    canvas.style.height = `${size.h}px`;
+    canvas.width = Math.max(1, Math.floor(canvasW * dpr));
+    canvas.height = Math.max(1, Math.floor(canvasH * dpr));
+    canvas.style.width = `${canvasW}px`;
+    canvas.style.height = `${canvasH}px`;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     paintEditor(ctx, doc, {
-      viewW: size.w,
-      viewH: size.h,
+      viewW: canvasW,
+      viewH: canvasH,
       cellSize,
       gutter: GUTTER,
       inkColor:        readToken('--ink',        '#2A1F12'),
@@ -77,15 +106,15 @@ export function GridCanvas(props: Props) {
       ringOuter:       readToken('--ring-outer', '#2A1F12'),
       ringInner:       readToken('--ring-inner', '#F5EDDC'),
     });
-  }, [doc, hover, cellSize, size.w, size.h]);
+  }, [doc, hover, cellSize, canvasW, canvasH]);
 
-  // ResizeObserver
+  // ResizeObserver — tracks the wrap's content box.
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
     const ro = new ResizeObserver(entries => {
       const cr = entries[0].contentRect;
-      setSize({ w: Math.floor(cr.width), h: Math.floor(cr.height) });
+      setViewport({ w: Math.floor(cr.width), h: Math.floor(cr.height) });
     });
     ro.observe(wrap);
     return () => ro.disconnect();
@@ -120,11 +149,66 @@ export function GridCanvas(props: Props) {
     [forceErase, tool, activeIdx, doc.cells, onApply],
   );
 
+  // --- Panning ---------------------------------------------------------------
+
+  const touchCentroid = () => {
+    let sx = 0, sy = 0, n = 0;
+    for (const p of touchPointsRef.current.values()) { sx += p.x; sy += p.y; n++; }
+    return n ? { x: sx / n, y: sy / n } : null;
+  };
+
+  /** Grab-and-drag: content follows the gesture, so we scroll opposite the delta. */
+  const panBy = (dx: number, dy: number) => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    wrap.scrollLeft -= dx;
+    wrap.scrollTop -= dy;
+  };
+
+  // --- Stroke lifecycle ------------------------------------------------------
+
+  const endStroke = () => {
+    if (longPressRef.current.timer != null) {
+      window.clearTimeout(longPressRef.current.timer);
+      longPressRef.current.timer = null;
+    }
+    if (strokeActiveRef.current) {
+      strokeActiveRef.current = false;
+      onStrokeEnd?.();
+    }
+    lastCellRef.current = null;
+    setForceErase(false);
+  };
+
   const handlePointerDown: React.PointerEventHandler<HTMLCanvasElement> = (e) => {
+    if (e.pointerType === 'touch') {
+      touchPointsRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Middle-mouse drag → pan.
+    if (e.pointerType !== 'touch' && e.button === 1) {
+      e.preventDefault();
+      capturePointer(e.target, e.pointerId);
+      panRef.current = { mode: 'mouse', lastX: e.clientX, lastY: e.clientY };
+      endStroke();
+      updateHover(null);
+      return;
+    }
+
+    // Second finger down → switch from painting to two-finger pan.
+    if (e.pointerType === 'touch' && touchPointsRef.current.size >= 2) {
+      capturePointer(e.target, e.pointerId);
+      const c = touchCentroid();
+      if (c) panRef.current = { mode: 'touch', lastX: c.x, lastY: c.y };
+      endStroke();
+      updateHover(null);
+      return;
+    }
+
     if (!e.isPrimary) return;
     const cell = hitTest(e.clientX, e.clientY);
     if (!cell) return;
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    capturePointer(e.target, e.pointerId);
 
     const isRightClick = e.button === 2;
     setForceErase(isRightClick);
@@ -156,6 +240,26 @@ export function GridCanvas(props: Props) {
   };
 
   const handlePointerMove: React.PointerEventHandler<HTMLCanvasElement> = (e) => {
+    if (e.pointerType === 'touch' && touchPointsRef.current.has(e.pointerId)) {
+      touchPointsRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (panRef.current.mode === 'touch') {
+      const c = touchCentroid();
+      if (c) {
+        panBy(c.x - panRef.current.lastX, c.y - panRef.current.lastY);
+        panRef.current.lastX = c.x;
+        panRef.current.lastY = c.y;
+      }
+      return;
+    }
+    if (panRef.current.mode === 'mouse') {
+      panBy(e.clientX - panRef.current.lastX, e.clientY - panRef.current.lastY);
+      panRef.current.lastX = e.clientX;
+      panRef.current.lastY = e.clientY;
+      return;
+    }
+
     const cell = hitTest(e.clientX, e.clientY);
     updateHover(cell);
     if (!strokeActiveRef.current || !cell) return;
@@ -179,17 +283,25 @@ export function GridCanvas(props: Props) {
     lastCellRef.current = cell;
   };
 
-  const endStroke = () => {
-    if (longPressRef.current.timer != null) {
-      window.clearTimeout(longPressRef.current.timer);
-      longPressRef.current.timer = null;
+  const handlePointerUp: React.PointerEventHandler<HTMLCanvasElement> = (e) => {
+    if (e.pointerType === 'touch') touchPointsRef.current.delete(e.pointerId);
+
+    if (panRef.current.mode === 'mouse') {
+      panRef.current.mode = null;
+      return;
     }
-    if (strokeActiveRef.current) {
-      strokeActiveRef.current = false;
-      onStrokeEnd?.();
+    if (panRef.current.mode === 'touch') {
+      if (touchPointsRef.current.size < 2) {
+        panRef.current.mode = null;
+      } else {
+        // A finger lifted but two remain — re-anchor to avoid a jump.
+        const c = touchCentroid();
+        if (c) { panRef.current.lastX = c.x; panRef.current.lastY = c.y; }
+      }
+      return;
     }
-    lastCellRef.current = null;
-    setForceErase(false);
+
+    endStroke();
   };
 
   const handlePointerLeave: React.PointerEventHandler<HTMLCanvasElement> = () => {
@@ -203,9 +315,10 @@ export function GridCanvas(props: Props) {
         className={`grid-canvas tool-${tool}${forceErase ? ' is-erasing' : ''}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={endStroke}
-        onPointerCancel={endStroke}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onPointerLeave={handlePointerLeave}
+        onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
         onContextMenu={(e) => e.preventDefault()}
       />
     </div>
