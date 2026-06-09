@@ -4,6 +4,10 @@ node_modules/
 # Build output
 dist/
 build/
+dist-server/
+
+# Runtime data (SQLite db + WAL)
+data/
 
 # Vite cache
 .vite/
