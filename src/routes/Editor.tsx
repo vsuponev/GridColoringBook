@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { Document, PaletteColor } from 'shared/types';
 import { GridCanvas } from '~/components/GridCanvas';
 import { PalettePanel } from '~/components/PalettePanel';
@@ -21,7 +22,7 @@ import { parseCellKey } from '~/model/coords';
 import { friendlyName } from '~/model/friendly-names';
 import { serialize } from '~/model/gcp';
 import { useUndoStack } from '~/hooks/useUndoStack';
-import { createDrawing, getDrawing, renameDrawing, saveDrawing } from '~/state/store';
+import { createDrawing, saveDrawing, useDrawing } from '~/state/drawingsStore';
 import './Editor.css';
 
 const TOOL_HINTS: Record<Tool, string> = {
@@ -31,39 +32,102 @@ const TOOL_HINTS: Record<Tool, string> = {
   eyedropper: 'click a cell to pick its color',
 };
 
+const AUTOSAVE_DEBOUNCE_MS = 600;
+const AUTOSAVE_RETRY_MS = 1500;
+
+type SaveState = 'idle' | 'saving' | 'failed';
+
+// Route component: loads the drawing, then mounts the synchronous editor body.
 export function Editor() {
   const { id = '' } = useParams();
+  const { data, status } = useDrawing(id);
+
+  if (status === 'loading') {
+    return (
+      <div className="editor-shell" data-state="loading">
+        <p className="eyebrow" style={{ margin: 'auto' }}>Loading drawing…</p>
+      </div>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <div className="editor-shell" data-state="error" style={{ alignItems: 'center', justifyContent: 'center', gap: '1rem' }}>
+        <h2>Could not load this drawing.</h2>
+        <Link to="/" className="btn btn-primary">Back to gallery</Link>
+      </div>
+    );
+  }
+
+  if (data == null) {
+    return (
+      <div className="editor-shell" data-state="not-found" style={{ alignItems: 'center', justifyContent: 'center', gap: '1rem' }}>
+        <h2>Drawing not found.</h2>
+        <Link to="/" className="btn btn-primary">Back to gallery</Link>
+      </div>
+    );
+  }
+
+  return <EditorView key={id} id={id} initialDoc={data.doc} />;
+}
+
+// The editor body. Fully synchronous: seeded from a concrete `initialDoc`, the
+// undo stack is the source of truth; saving is a debounced, optimistic side effect.
+function EditorView({ id, initialDoc }: { id: string; initialDoc: Document }) {
   const navigate = useNavigate();
 
-  // Hydrate document from store
-  const initial = useMemo<Document>(() => {
-    const d = getDrawing(id);
-    if (d) return d.doc;
-    return emptyDocument(16, 16, 'Untitled');
-  }, [id]);
-
-  const { value: doc, set: setDoc, replace, undo, redo, reset, canUndo, canRedo } = useUndoStack<Document>(initial);
+  const { value: doc, set: setDoc, replace, undo, redo, canUndo, canRedo } =
+    useUndoStack<Document>(initialDoc);
   const [tool, setTool] = useState<Tool>('paint');
   const [activeIdx, setActiveIdx] = useState(5); // red by default
   const [hover, setHover] = useState<{ col: number; row: number } | null>(null);
   const [showResize, setShowResize] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [colorEdit, setColorEdit] = useState<{ mode: 'add' | 'edit'; idx?: number } | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saveState, setSaveState] = useState<SaveState>('idle');
   const strokeBoundaryRef = useRef(false);
 
-  // Auto-save with light debounce
-  const saveTimerRef = useRef<number | null>(null);
+  // Autosave: debounce edits, then PUT the latest doc. The undo stack stays the
+  // source of truth, so a failed save is a notification (retry) — never data loss.
+  // `latestDocRef` lets a fired save ignore its own stale resolution if a newer
+  // edit has since been scheduled; `inFlightRef` prevents overlapping writes.
+  const debounceRef = useRef<number | null>(null);
+  const retryRef = useRef<number | null>(null);
+  const latestDocRef = useRef<Document>(doc);
+  const inFlightRef = useRef(false);
+
+  const runSave = useCallback(() => {
+    if (retryRef.current != null) { window.clearTimeout(retryRef.current); retryRef.current = null; }
+    const docToSave = latestDocRef.current;
+    inFlightRef.current = true;
+    setSaveState('saving');
+    saveDrawing(id, docToSave)
+      .then(() => {
+        inFlightRef.current = false;
+        // Only clear the indicator if no newer edit slipped in while in flight.
+        if (latestDocRef.current === docToSave) setSaveState('idle');
+      })
+      .catch(() => {
+        inFlightRef.current = false;
+        setSaveState('failed');
+        // Automatic backoff retry; manual retry via the toolbar pill also calls runSave.
+        retryRef.current = window.setTimeout(runSave, AUTOSAVE_RETRY_MS);
+      });
+  }, [id]);
+
+  const retrySave = useCallback(() => { runSave(); }, [runSave]);
+
   useEffect(() => {
-    if (!id) return;
-    if (saveTimerRef.current != null) window.clearTimeout(saveTimerRef.current);
-    setSaving(true);
-    saveTimerRef.current = window.setTimeout(() => {
-      saveDrawing(id, doc);
-      setSaving(false);
-    }, 600);
-    return () => { if (saveTimerRef.current != null) window.clearTimeout(saveTimerRef.current); };
-  }, [id, doc]);
+    latestDocRef.current = doc;
+    if (debounceRef.current != null) window.clearTimeout(debounceRef.current);
+    setSaveState('saving');
+    debounceRef.current = window.setTimeout(runSave, AUTOSAVE_DEBOUNCE_MS);
+    return () => { if (debounceRef.current != null) window.clearTimeout(debounceRef.current); };
+  }, [doc, runSave]);
+
+  useEffect(() => () => {
+    if (retryRef.current != null) window.clearTimeout(retryRef.current);
+  }, []);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -117,8 +181,7 @@ export function Editor() {
 
   const onRename = useCallback((title: string) => {
     setDoc((d) => ({ ...d, title }));
-    if (id) renameDrawing(id, title);
-  }, [setDoc, id]);
+  }, [setDoc]);
 
   const willDiscard = useCallback(
     (cols: number, rows: number) => {
@@ -181,12 +244,11 @@ export function Editor() {
     }, 'image/png');
   };
 
-  const onNew = (cols: number, rows: number, title: string) => {
+  const onNew = async (cols: number, rows: number, title: string) => {
     const next = emptyDocument(cols, rows, title);
-    const newId = createDrawing(next);
+    const newId = await createDrawing(next);
     setShowNew(false);
     navigate(`/d/${newId}`);
-    reset(next);
   };
 
   return (
@@ -201,14 +263,21 @@ export function Editor() {
         title={doc.title}
         onRename={onRename}
         onResize={() => setShowResize(true)}
-        onPrint={() => navigate(`/d/${id || 'preview'}/print`)}
-        onExportPdf={() => navigate(`/d/${id || 'preview'}/print?pdf=1`)}
+        onPrint={() => navigate(`/d/${id}/print`)}
+        onExportPdf={() => navigate(`/d/${id}/print?pdf=1`)}
         onExportPng={onExportPng}
         onExportGcp={onExportGcp}
-        onSave={() => { if (id) { saveDrawing(id, doc); }}}
+        onSave={() => { void saveDrawing(id, doc); }}
         onNew={() => setShowNew(true)}
-        saving={saving}
+        saving={saveState === 'saving'}
       />
+
+      {saveState === 'failed' && (
+        <div className="save-failed-banner" role="alert">
+          <span>Save failed — your work is safe. Retrying…</span>
+          <button type="button" className="btn btn-ghost" onClick={retrySave}>Retry now</button>
+        </div>
+      )}
 
       <div className="editor-body">
         <GridCanvas
