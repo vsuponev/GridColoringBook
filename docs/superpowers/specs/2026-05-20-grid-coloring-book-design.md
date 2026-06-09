@@ -4,6 +4,12 @@
 **Status:** Finalized
 **Sibling project:** [`../../GridColoringPages`](../../../../../GridColoringPages) — the Qt 6 desktop app this rewrites. The `.gcp` file format and feature set carry over; differences are called out in §13.
 
+> **⚠ Backend superseded (2026-06-09):** the server is now **Bun-native** (`Bun.serve` + `bun:sqlite`,
+> single `--compile` binary + systemd), not Fastify + `better-sqlite3` + Node + Docker. See
+> [`2026-06-09-bun-server-backend-design.md`](2026-06-09-bun-server-backend-design.md), which supersedes the
+> §2 backend/storage/deployment/runtime rows, §3 architecture, §9 deployment, and §11 backend testing below.
+> Everything else here (frontend, `.gcp` format §4, tools §6, UX §15) remains canonical.
+
 ## 1. Purpose
 
 A web app for creating **color-by-coordinates puzzle worksheets** — same product as the desktop `GridColoringPages`, redelivered as a self-hosted web app that runs comfortably on a Raspberry Pi and is reachable from any device on the home network.
