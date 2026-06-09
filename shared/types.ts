@@ -26,3 +26,10 @@ export type DrawingMeta = {
   cols: number;
   rows: number;
 };
+
+/** A full stored drawing: the canonical document plus server metadata. */
+export type StoredDrawing = {
+  id: string;
+  doc: Document;
+  updatedAt: number;
+};
