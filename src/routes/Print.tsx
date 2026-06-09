@@ -4,7 +4,7 @@ import type { Document } from 'shared/types';
 import { buildLegend } from '~/model/document';
 import { paintPuzzle } from '~/render/paintPuzzle';
 import { friendlyName } from '~/model/friendly-names';
-import { getDrawing } from '~/state/store';
+import { useDrawing } from '~/state/drawingsStore';
 import './Print.css';
 
 type Mode = 'combined' | 'split';
@@ -15,7 +15,8 @@ export function Print() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const wantsPdf = params.get('pdf') === '1';
-  const doc = getDrawing(id)?.doc;
+  const { data, status } = useDrawing(id);
+  const doc = data?.doc;
 
   // 'combined' = grid + legend on one page; 'split' = grid alone on page 1,
   // legend on page 2+. The decision is data-driven: see useLayoutEffect below.
@@ -70,6 +71,14 @@ export function Print() {
     };
     // `mode` is in deps so refs re-attach when the DOM structure flips.
   }, [doc, mode]);
+
+  if (status === 'loading') {
+    return (
+      <div className="print-shell-error">
+        <h2>Loading…</h2>
+      </div>
+    );
+  }
 
   if (!doc) {
     return (
