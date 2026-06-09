@@ -52,9 +52,14 @@ AI to make it better!
 ## Get it running
 
 ```bash
-npm install      # fetch the bits
-npm run dev      # open http://localhost:5173 and start coloring
+bun install      # fetch the bits (needs Bun 1.x — https://bun.sh)
+bun run setup    # mint a .env with a random local server port
+bun run dev      # Vite on http://localhost:5173 + the Bun API server, together
 ```
+
+Drawings are stored by a small **Bun + SQLite server** that runs alongside the app
+(no more browser-only storage), so every device on your network sees the same
+gallery. In dev, Vite proxies `/api` to that server automatically.
 
 ---
 
@@ -93,9 +98,55 @@ Your work auto-saves in the browser as you go, so there's no save-button anxiety
 
 ## "Where's the database / cloud / account?"
 
-There isn't one, and that's the point. Drawings live in your browser's local
-storage on the machine running it. No sign-up, no telemetry, no account, no
-surprise newsletter. Just crayons.
+The "cloud" is your own machine. Drawings live in a single SQLite file on the
+server (the Raspberry Pi, or wherever you run it), so every device on your LAN
+shares one gallery. No sign-up, no telemetry, no account, no surprise newsletter,
+nobody else's servers. Just crayons — and one little database file you can back up
+by copying it.
+
+---
+
+## Self-hosting on a Raspberry Pi
+
+The server is one Bun process that serves both the app and the `/api` it talks to,
+backed by a single SQLite file. It ships as one cross-compiled binary plus the built
+`dist/` folder, run under `systemd`. **The Pi must be 64-bit (`aarch64`)** — Bun has no
+32-bit ARM build (check with `uname -m`).
+
+**Build + ship (from your dev machine):**
+
+```bash
+bun run setup        # once: mint a .env with a random high port (kept stable across reboots)
+bun run deploy       # build + compile (arm64) + scp the binary & dist/ + restart the service
+```
+
+`deploy` targets `pi@raspberrypi.local:/opt/gcb` by default — override with
+`GCB_DEPLOY_HOST` / `GCB_DEPLOY_DIR`. It copies your local `.env` to the Pi only on the
+first deploy (when the Pi has none), so the pinned port survives every later update.
+
+**First-time setup (once, on the Pi):**
+
+```bash
+sudo mkdir -p /opt/gcb && sudo chown pi:pi /opt/gcb
+bun run deploy                                              # from the dev box: copies gcb, dist/, .env
+scp gcb.service pi@raspberrypi.local:/opt/gcb/gcb.service  # ship the unit file
+# then on the Pi:
+sudo cp /opt/gcb/gcb.service /etc/systemd/system/gcb.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now gcb
+```
+
+The service runs as `pi`, restarts on failure, and starts on boot. The database lives at
+`/opt/gcb/data/gcb.sqlite`.
+
+**Updating:** just `bun run deploy` again — a frontend-only change is served live from the
+new `dist/` (restart optional); a server change recompiles the binary and restarts.
+
+**Backup:** the whole gallery is one file —
+
+```bash
+scp pi@raspberrypi.local:/opt/gcb/data/gcb.sqlite ./gcb-backup.sqlite
+```
 
 ---
 

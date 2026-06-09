@@ -1,0 +1,16 @@
+[Unit]
+Description=Grid Coloring Book server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/opt/gcb
+EnvironmentFile=/opt/gcb/.env
+ExecStart=/opt/gcb/gcb
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
