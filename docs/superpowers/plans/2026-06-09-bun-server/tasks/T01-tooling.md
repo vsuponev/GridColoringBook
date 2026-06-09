@@ -38,14 +38,14 @@ If `bun --version` fails, stop — nothing downstream in this plan will run.
 - DO adopt `bun` as the repo package manager + script runner. Run `bun install` so it migrates `package-lock.json` → text `bun.lock`, then delete `package-lock.json`.
 - DO add `zod` to `dependencies` and `bun-types` to `devDependencies`.
 - DO set the `package.json` `scripts` block EXACTLY as specified in the implementation steps (including the removed `preview` script — it is replaced by `start`).
-- DO create `tsconfig.server.json` with a no-DOM lib, `bun-types`, and an `include` covering `server`, `scripts`, `shared`, and `src/model` (so `server/seed.ts` can reuse the pure model and still type-check without DOM).
+- DO create `tsconfig.server.json` with a no-DOM lib, `bun-types`, and an `include` covering `server`, `scripts`, and `shared`. `src/model` is intentionally NOT in `include` — `src/model/imageImport.ts` is DOM-dependent; the server reaches `~/model/document` via tsc import-following instead (the `~/*` path keeps it resolvable, and tsc type-checks only the DOM-free files it actually imports, never `imageImport.ts`).
 - DO add `data/` and `dist-server/` to `.gitignore` (`.env` is already ignored — see Negative Constraints).
 - DO keep committing `bun.lock` (it is the lockfile; it is NOT gitignored).
 - DO document all four env vars in `.env.example`.
 
 ## Negative Constraints (DO NOT)
 - DO NOT modify `tsconfig.json` — the existing frontend config keeps owning `src/`. The server config is a SEPARATE file.
-- DO NOT add a `~/*` path alias to `tsconfig.server.json` — server code uses RELATIVE imports; only the `shared/*` and (for the model reuse) `~/*` paths are needed for type resolution of the included `src/model` + shared imports. Per the frozen guidance the server tsconfig DOES define `~/*` and `shared/*` paths so the `src/model` include resolves; server source files themselves still use relative imports.
+- DO NOT add a `~/*` path alias to `tsconfig.server.json` — server code uses RELATIVE imports; only the `shared/*` and (for the model reuse) `~/*` paths are needed for type resolution of the `src/model/document` import + shared imports. Per the frozen guidance the server tsconfig DOES define `~/*` and `shared/*` paths so `server/seed.ts`'s `~/model/document` import resolves; server source files themselves still use relative imports.
 - DO NOT add a duplicate `.env` line to `.gitignore` — line 28 already contains `.env`. Only add `data/` and `dist-server/`.
 - DO NOT install `dotenv`, `concurrently`, `better-sqlite3`, or any HTTP framework — they are explicitly out of scope (Bun provides env loading, process spawning, SQLite, and HTTP natively).
 - DO NOT commit `package-lock.json` (you are deleting it) and DO NOT use `git add -A` / `git add .` — there is unrelated in-flight work in the tree.
@@ -96,7 +96,7 @@ This task has NO runtime behavior to test (it is config + tooling only). Per the
 
   > Version note: `zod ^4.0.0` (zod v4 is the current major as of 2026-06 — T04's schema uses the v4 two-arg `z.record(keyType, valueType)` form) and `bun-types ^1.3.0` (tracks the Bun 1.3.x line). If `bun install` (Step 4) resolves newer compatible minors/patches, accept whatever `bun.lock` pins — do NOT hand-edit the lockfile.
 
-- [ ] **Step 2: Create `tsconfig.server.json`.** Write this file EXACTLY. It uses ESNext target/module/resolution, an ESNext-only lib (NO DOM), `bun-types`, strict + noEmit, and includes `server`, `scripts`, `shared`, and `src/model`. The `~/*` and `shared/*` paths let the included `src/model` files and shared imports resolve.
+- [ ] **Step 2: Create `tsconfig.server.json`.** Write this file EXACTLY. It uses ESNext target/module/resolution, an ESNext-only lib (NO DOM), `bun-types`, strict + noEmit, and includes `server`, `scripts`, and `shared`. The `~/*` and `shared/*` paths let `server/seed.ts`'s `~/model/document` import and shared imports resolve. NOTE: `src/model` is intentionally NOT in `include` — `src/model/imageImport.ts` is DOM-dependent (`ImageData`/`HTMLImageElement`/`document`); the server reaches `~/model/document` via tsc import-following instead, so tsc type-checks only the DOM-free files actually imported, never `imageImport.ts`.
 
 ```json
 {
@@ -118,7 +118,7 @@ This task has NO runtime behavior to test (it is config + tooling only). Per the
       "shared/*": ["shared/*"]
     }
   },
-  "include": ["server", "scripts", "shared", "src/model"]
+  "include": ["server", "scripts", "shared"]
 }
 ```
 
@@ -189,14 +189,14 @@ bunx tsc --noEmit
 ```
   Expected: no output, exit 0.
 
-- [ ] **Step 7: Verify the server type-check passes.** Only `shared/` and `src/model` resolve under the new config so far (no `server/` source exists yet), so this checks that the config itself is valid and the included pure-model files type-check under the no-DOM lib + `bun-types`.
+- [ ] **Step 7: Verify the server type-check passes.** Only `shared/` resolves under the new config so far (no `server/` or `scripts/` source exists yet), so this checks that the config itself is valid and the included shared files type-check under the no-DOM lib + `bun-types`.
 
 ```
 bunx tsc -p tsconfig.server.json --noEmit
 ```
   Expected: no output, exit 0.
 
-  > If this errors because `src/model` files transitively pull in a DOM type (none are expected to — `src/model/*` is framework/DOM-agnostic per the architecture), STOP and report it as an inconsistency rather than weakening the config or adding `DOM` to `lib`.
+  > `src/model/*` is NOT uniformly DOM-agnostic — `src/model/imageImport.ts` uses `ImageData`/`HTMLImageElement`/`document`. That is why `src/model` is excluded from `include`; the server only ever needs `src/model/document.ts`, which tsc type-checks transitively via `server/seed.ts`'s `~/model/document` import (import-following type-checks imported files even when not in `include`). If this step errors with DOM types, do NOT add `DOM` to `lib` — confirm `include` is `["server","scripts","shared"]` and that no server file imports a DOM-dependent model module.
 
 - [ ] **Step 8: Commit ONLY this task's files.** Stage by explicit path (the four edited/created tracked files plus the new `bun.lock`, and stage the `package-lock.json` deletion). Never `git add -A`.
 
@@ -216,7 +216,7 @@ git status --short
 ## Acceptance Criteria
 - [ ] `package.json` `scripts` block matches the frozen values EXACTLY: `dev`=`bun scripts/dev.ts`, `build`=`tsc --noEmit && vite build`, `start`=`bun server/index.ts`, `compile`=`bun build server/index.ts --compile --target=bun-linux-arm64 --outfile dist-server/gcb`, `setup`=`bun scripts/setup.ts`, `deploy`=`bun scripts/deploy.ts`, `test`=`vitest run`, `test:server`=`bun test server`, `test:watch`=`vitest`. No `preview` script remains.
 - [ ] `zod` is in `dependencies`; `bun-types` is in `devDependencies`.
-- [ ] `tsconfig.server.json` exists with `target`/`module`/`moduleResolution` = `ESNext`/`ESNext`/`bundler`, `lib` = `["ESNext"]` (NO DOM), `types` = `["bun-types"]`, `strict`/`noEmit`/`skipLibCheck`/`esModuleInterop`/`resolveJsonModule`/`verbatimModuleSyntax` set, `baseUrl` = `"."`, `paths` = `{ "~/*": ["src/*"], "shared/*": ["shared/*"] }`, and `include` = `["server","scripts","shared","src/model"]`.
+- [ ] `tsconfig.server.json` exists with `target`/`module`/`moduleResolution` = `ESNext`/`ESNext`/`bundler`, `lib` = `["ESNext"]` (NO DOM), `types` = `["bun-types"]`, `strict`/`noEmit`/`skipLibCheck`/`esModuleInterop`/`resolveJsonModule`/`verbatimModuleSyntax` set, `baseUrl` = `"."`, `paths` = `{ "~/*": ["src/*"], "shared/*": ["shared/*"] }`, and `include` = `["server","scripts","shared"]` (NOT `src/model` — `src/model/imageImport.ts` is DOM-dependent; the server reaches `~/model/document` via tsc import-following instead).
 - [ ] `tsconfig.json` is UNCHANGED (not in the diff).
 - [ ] `.gitignore` ignores `data/` and `dist-server/`; `.env` remains ignored (no duplicate `.env` line added).
 - [ ] `.env.example` documents `GCB_PORT`, `GCB_DB_PATH`, `GCB_STATIC_DIR`, `GCB_AUTH_TOKEN` with comments and the spec §4 defaults.

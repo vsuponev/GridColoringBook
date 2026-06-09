@@ -17,5 +17,5 @@
       "shared/*": ["shared/*"]
     }
   },
-  "include": ["server", "scripts", "shared", "src/model"]
+  "include": ["server", "scripts", "shared"]
 }
