@@ -19,12 +19,16 @@ await $`bun run build`;
 console.log('[2/6] Compiling server binary (bun run compile)...');
 await $`bun run compile`;
 
-// 3. Ship the binary.
+// 3. Ship the binary, then set the execute bit (scp does not preserve/set it,
+//    so without this systemd fails with 203/EXEC "Permission denied").
 console.log(`[3/6] Copying dist-server/gcb -> ${host}:${dir}/gcb ...`);
 await $`scp dist-server/gcb ${host}:${dir}/gcb`;
+await $`ssh ${host} chmod +x ${dir}/gcb`;
 
-// 4. Ship the static frontend (recursive).
+// 4. Ship the static frontend. Remove the remote dir first so a re-deploy
+//    replaces it wholesale instead of nesting a dist/dist inside it.
 console.log(`[4/6] Copying dist/ -> ${host}:${dir}/dist ...`);
+await $`ssh ${host} rm -rf ${dir}/dist`;
 await $`scp -r dist ${host}:${dir}/dist`;
 
 // 5. Seed the remote .env ONLY on first install (never overwrite the pinned port/token).

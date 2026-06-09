@@ -1,4 +1,6 @@
 import { Database } from 'bun:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import type { Document, DrawingMeta, StoredDrawing } from '../shared/types';
 import { SEED_DOCUMENTS } from './seed';
 
@@ -8,6 +10,11 @@ import { SEED_DOCUMENTS } from './seed';
  * built-in sample drawings on a first (empty) boot.
  */
 export function openDb(path: string): Database {
+  // SQLite creates the file but not missing parent dirs — ensure the data
+  // directory exists (e.g. /opt/gcb/data on first boot). Skip for in-memory tests.
+  if (path !== ':memory:') {
+    mkdirSync(dirname(path), { recursive: true });
+  }
   const db = new Database(path);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;');
   migrate(db);
