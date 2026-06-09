@@ -35,6 +35,8 @@ if (hasEnv.exitCode === 0) {
 } else {
   console.log(`      remote .env missing — copying local .env -> ${host}:${dir}/.env`);
   await $`scp .env ${host}:${dir}/.env`;
+  // .env may hold GCB_AUTH_TOKEN — restrict to owner-only on the server.
+  await $`ssh ${host} chmod 600 ${dir}/.env`;
 }
 
 // 6. Restart the systemd service.

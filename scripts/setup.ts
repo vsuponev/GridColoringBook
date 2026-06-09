@@ -13,6 +13,8 @@
  *   bun run setup --token    # also generate GCB_AUTH_TOKEN (if absent)
  */
 
+import { chmodSync } from 'node:fs';
+
 const ENV_PATH = '.env';
 
 const PORT_MIN = 49152; // IANA dynamic/private range start
@@ -79,7 +81,15 @@ async function main(): Promise<void> {
     const needsNewline = existingText.length > 0 && !existingText.endsWith('\n');
     const block = (needsNewline ? '\n' : '') + additions.join('\n') + '\n';
     await Bun.write(ENV_PATH, existingText + block);
-    console.log(`Wrote ${additions.length} new key(s) to ${ENV_PATH}.`);
+    // The .env may hold GCB_AUTH_TOKEN (a shared secret) — restrict to owner-only.
+    // No-op on filesystems without POSIX modes (e.g. Windows dev boxes); the mode
+    // that matters is on the Linux server. Best-effort: never fail setup over this.
+    try {
+      chmodSync(ENV_PATH, 0o600);
+    } catch {
+      /* platform without POSIX permissions — ignore */
+    }
+    console.log(`Wrote ${additions.length} new key(s) to ${ENV_PATH} (mode 600).`);
   } else {
     console.log(`${ENV_PATH} already complete — nothing to write.`);
   }
@@ -92,7 +102,3 @@ async function main(): Promise<void> {
 }
 
 await main();
-
-// Mark this file as a module so the top-level `await main()` above is allowed
-// under tsconfig.server.json (TS1375 otherwise — the file has no other imports/exports).
-export {};
