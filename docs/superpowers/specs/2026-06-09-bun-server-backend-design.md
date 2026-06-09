@@ -138,8 +138,9 @@ and throws a clear startup error otherwise.
 ## 5. HTTP API contract
 
 `Document` is the canonical shape from [`shared/types.ts`](../../../shared/types.ts) (unchanged from original §4).
-New shared types: `DrawingMeta = { id: string; title: string; updatedAt: number }` and
-`StoredDrawing = { id: string; doc: Document; updatedAt: number }`.
+`DrawingMeta` **already exists** there as `{ id; title; updatedAt; cols; rows }` — `cols`/`rows` let the
+gallery card render its size label without fetching the full doc. New shared type:
+`StoredDrawing = { id: string; doc: Document; updatedAt: number }` (moved from `src/data/mockDrawings.ts`).
 
 | Method & path | Body | Success | Errors |
 |---|---|---|---|
@@ -153,15 +154,16 @@ New shared types: `DrawingMeta = { id: string; title: string; updatedAt: number 
   assignment via `crypto.randomUUID()`.
 - The original store's `duplicate` and `rename` are **not** endpoints: duplicate = client `GET`s the source
   then `POST`s a copy; rename = a `PUT` with the new `doc.title`.
-- **List returns metadata only** — `SELECT id, title, updated_at … ORDER BY updated_at DESC`, never reads
-  `payload`. Full payloads move only via `GET /api/drawings/:id`, on demand. The gallery's thumbnail cache
+- **List returns metadata only** — `SELECT id, title, updated_at, cols, rows … ORDER BY updated_at DESC`,
+  never reads `payload`. Full payloads move only via `GET /api/drawings/:id`, on demand. The gallery's thumbnail cache
   (§7 of the original, keyed `gcb:thumb:<id>:<updatedAt>`) means a warm gallery makes zero payload requests.
 - Error body is always `{ error: string }`.
 
 ## 6. Data layer (`server/db.ts`, `bun:sqlite`)
 
-- **Schema:** `drawings(id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at INTEGER NOT NULL, payload TEXT NOT NULL)`.
-  `payload` is `JSON.stringify(Document)`, stored verbatim → lossless `.gcp` round-trip.
+- **Schema:** `drawings(id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at INTEGER NOT NULL, cols INTEGER NOT NULL, rows INTEGER NOT NULL, payload TEXT NOT NULL)`.
+  `payload` is `JSON.stringify(Document)`, stored verbatim → lossless `.gcp` round-trip; `cols`/`rows` are
+  denormalized from the payload on every write so the list query never parses JSON.
 - **PRAGMAs:** `journal_mode=WAL`, `synchronous=NORMAL` — durable, concurrent reads, and gentle on the SD
   card (writes occur only on manual save, which is rare; see original §14 risk).
 - **Migrate on startup:** `CREATE TABLE IF NOT EXISTS …` (idempotent).
@@ -201,7 +203,7 @@ New shared types: `DrawingMeta = { id: string; title: string; updatedAt: number 
 - **Gallery**: `onCreate`/`onImport`/`onCreateFromImage`/duplicate/delete become `async`; the list comes from
   `useDrawings()`. **`GalleryCard`** no longer receives a full `doc` — it takes `{ id, title, updatedAt }`
   and resolves its own thumbnail: check the `gcb:thumb:<id>:<updatedAt>` cache (hit → draw cached PNG, no
-  network; miss → `getDrawing(id)`, render, cache).
+  network; miss → `getDrawing(id)`, `renderThumbnail`, cache). The size label comes from the meta's `cols`/`rows`.
 
 **Deletions:** `src/state/store.ts`, `src/data/mockDrawings.ts`, and the `useStore`/`subscribe` exports.
 `StoredDrawing` + new `DrawingMeta` move to `shared/types.ts`.
