@@ -1,13 +1,12 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { Document } from 'shared/types';
+import type { DrawingMeta } from 'shared/types';
+import { getDrawing } from '~/api/client';
 import { renderThumbnail } from '~/render/thumbnail';
 import './GalleryCard.css';
 
 type Props = {
-  id: string;
-  doc: Document;
-  updatedAt: number;
+  meta: DrawingMeta;
   /** Display rotation in degrees for hand-placed-paper feel. */
   tilt?: number;
   onContextMenu?: (e: React.MouseEvent | React.PointerEvent) => void;
@@ -31,9 +30,49 @@ function relativeTime(ms: number): string {
   return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-export function GalleryCard({ id, doc, updatedAt, tilt = 0, onContextMenu }: Props) {
-  const thumb = useMemo(() => renderThumbnail(doc, 240), [doc]);
+/** Best-effort localStorage read; never throws. */
+function readCache(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** Best-effort localStorage write; never throws (quota/availability is non-fatal). */
+function writeCache(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* cache is best-effort */
+  }
+}
+
+export function GalleryCard({ meta, tilt = 0, onContextMenu }: Props) {
+  const [thumb, setThumb] = useState<string | null>(null);
   const lpRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const cacheKey = `gcb:thumb:${meta.id}:${meta.updatedAt}`;
+    const cached = readCache(cacheKey);
+    if (cached) {
+      setThumb(cached);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const sd = await getDrawing(meta.id);
+      if (cancelled || !sd) return;
+      const png = renderThumbnail(sd.doc, 240);
+      if (png) {
+        writeCache(cacheKey, png);
+        setThumb(png);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [meta.id, meta.updatedAt]);
 
   const handlePointerDown: React.PointerEventHandler = (e) => {
     if (e.pointerType !== 'touch') return;
@@ -48,7 +87,7 @@ export function GalleryCard({ id, doc, updatedAt, tilt = 0, onContextMenu }: Pro
 
   return (
     <Link
-      to={`/d/${id}`}
+      to={`/d/${meta.id}`}
       className="gallery-card"
       style={{ '--tilt': `${tilt}deg` } as React.CSSProperties}
       onContextMenu={(e) => { e.preventDefault(); onContextMenu?.(e); }}
@@ -62,10 +101,10 @@ export function GalleryCard({ id, doc, updatedAt, tilt = 0, onContextMenu }: Pro
           {thumb && <img src={thumb} alt="" aria-hidden />}
         </div>
         <div className="card-meta">
-          <h3 className="card-title">{doc.title}</h3>
-          <span className="card-time">{relativeTime(updatedAt)}</span>
+          <h3 className="card-title">{meta.title}</h3>
+          <span className="card-time">{relativeTime(meta.updatedAt)}</span>
         </div>
-        <span className="card-size eyebrow">{doc.cols} × {doc.rows}</span>
+        <span className="card-size eyebrow">{meta.cols} × {meta.rows}</span>
       </div>
     </Link>
   );

@@ -6,22 +6,22 @@ import { ImportImageDialog } from '~/components/ImportImageDialog';
 import { ConfirmDialog } from '~/components/ConfirmDialog';
 import { emptyDocument } from '~/model/document';
 import { parse } from '~/model/gcp';
-import { createDrawing, deleteDrawing, duplicateDrawing, listDrawings, useStore } from '~/state/store';
+import { createDrawing, deleteDrawing, duplicateDrawing, useDrawings } from '~/state/drawingsStore';
 import type { Document } from 'shared/types';
 import './Gallery.css';
 
 export function Gallery() {
   const navigate = useNavigate();
-  const drawings = useStore(() => listDrawings());
+  const { data: drawings, status } = useDrawings();
   const [showNew, setShowNew] = useState(false);
   const [showImportImage, setShowImportImage] = useState(false);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const onCreate = (cols: number, rows: number, title: string) => {
+  const onCreate = async (cols: number, rows: number, title: string) => {
     const doc = emptyDocument(cols, rows, title);
-    const id = createDrawing(doc);
+    const id = await createDrawing(doc);
     setShowNew(false);
     navigate(`/d/${id}`);
   };
@@ -30,15 +30,15 @@ export function Gallery() {
     try {
       const text = await file.text();
       const doc = parse(text);
-      const id = createDrawing(doc);
+      const id = await createDrawing(doc);
       navigate(`/d/${id}`);
     } catch (err) {
       setImportError((err as Error).message);
     }
   };
 
-  const onCreateFromImage = (doc: Document) => {
-    const id = createDrawing(doc);
+  const onCreateFromImage = async (doc: Document) => {
+    const id = await createDrawing(doc);
     setShowImportImage(false);
     navigate(`/d/${id}`);
   };
@@ -97,7 +97,15 @@ export function Gallery() {
       <hr className="rule" />
 
       <main className="gallery-grid-wrap">
-        {drawings.length === 0 ? (
+        {status === 'loading' ? (
+          <div className="gallery-empty">
+            <p className="card-time">Loading drawings…</p>
+          </div>
+        ) : status === 'error' ? (
+          <div className="gallery-empty">
+            <p className="card-time">Could not load drawings. Check that the server is running.</p>
+          </div>
+        ) : drawings.length === 0 ? (
           <div className="gallery-empty">
             <button className="gallery-card gallery-card-new empty-cta" onClick={() => setShowNew(true)}>
               <div className="card-paper">
@@ -122,9 +130,7 @@ export function Gallery() {
             {drawings.map((d) => (
               <GalleryCard
                 key={d.id}
-                id={d.id}
-                doc={d.doc}
-                updatedAt={d.updatedAt}
+                meta={d}
                 tilt={tiltFor(d.id)}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -168,7 +174,7 @@ export function Gallery() {
           message="This cannot be undone."
           confirmLabel="Delete"
           danger
-          onConfirm={() => deleteDrawing(confirmDeleteId)}
+          onConfirm={() => { void deleteDrawing(confirmDeleteId); }}
           onClose={() => setConfirmDeleteId(null)}
         />
       )}
@@ -180,8 +186,8 @@ export function Gallery() {
           role="menu"
           onClick={(e) => e.stopPropagation()}
         >
-          <button role="menuitem" onClick={() => {
-            const id = duplicateDrawing(menu.id);
+          <button role="menuitem" onClick={async () => {
+            const id = await duplicateDrawing(menu.id);
             setMenu(null);
             if (id) navigate(`/d/${id}`);
           }}>Duplicate</button>
