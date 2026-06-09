@@ -9,8 +9,10 @@ These follow the existing codebase (see `docs/kb/CONVENTIONS.md`) — match it, 
   `server/` and `import type { … } from '../shared/types'` for shared types. The **one sanctioned alias use
   server-side** is `server/seed.ts` reusing the pure model via `~/model/document` (so the canonical palette /
   `emptyDocument` aren't duplicated). To support that, `tsconfig.server.json` DOES define `~`/`shared` paths
-  and includes `src/model` — both `tsc` and the Bun runtime resolve them. Do not reach for the alias elsewhere
-  in `server/`; relative imports are the default.
+  so the import resolves under both `tsc` and the Bun runtime. It does NOT broadly `include` `src/model`
+  (`src/model/imageImport.ts` is DOM-dependent and would break the no-DOM server check) — tsc type-checks
+  `document.ts` via import-following instead. Do not reach for the alias elsewhere in `server/`; relative
+  imports are the default.
 - Immutability for `Document`: never mutate in place; build new objects (model helpers already do this).
 
 ## Naming

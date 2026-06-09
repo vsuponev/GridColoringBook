@@ -2,19 +2,21 @@
 
 Server tests import `bun:sqlite` / `Bun.*`, so they MUST run under the Bun test runner, not Vitest.
 
+Bun/bunx need `~/.bun/bin` on PATH — see `run-bun-commands.md`. Prefix shown inline (PowerShell).
+
 All server tests:
 ```
-bun test server
+$env:Path = "$env:USERPROFILE\.bun\bin;$env:Path"; bun test server
 ```
 
 A single file:
 ```
-bun test server/db.test.ts
+$env:Path = "$env:USERPROFILE\.bun\bin;$env:Path"; bun test server/db.test.ts
 ```
 
 A single test by name:
 ```
-bun test server/db.test.ts -t "seeds 6 drawings when empty"
+$env:Path = "$env:USERPROFILE\.bun\bin;$env:Path"; bun test server/db.test.ts -t "seeds 6 drawings when empty"
 ```
 
 Notes:
