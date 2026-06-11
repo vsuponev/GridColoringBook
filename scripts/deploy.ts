@@ -19,11 +19,18 @@ await $`bun run build`;
 console.log('[2/6] Compiling server binary (bun run compile)...');
 await $`bun run compile`;
 
-// 3. Ship the binary, then set the execute bit (scp does not preserve/set it,
-//    so without this systemd fails with 203/EXEC "Permission denied").
+// 3. Ship the binary via a temp file, then atomically swap it into place.
+//    scp opens the destination with O_TRUNC; truncating the *running* service
+//    binary fails with ETXTBSY ("Text file busy"). Uploading to gcb.new and
+//    `mv`-ing over gcb sidesteps that — rename(2) succeeds on a busy executable
+//    (it only swaps the dir entry; the live process keeps its old inode) and is
+//    atomic, so there is never a half-written or missing binary on disk.
+//    chmod the temp first (scp does not set the execute bit, so without this
+//    systemd fails with 203/EXEC "Permission denied").
 console.log(`[3/6] Copying dist-server/gcb -> ${host}:${dir}/gcb ...`);
-await $`scp dist-server/gcb ${host}:${dir}/gcb`;
-await $`ssh ${host} chmod +x ${dir}/gcb`;
+await $`scp dist-server/gcb ${host}:${dir}/gcb.new`;
+await $`ssh ${host} chmod +x ${dir}/gcb.new`;
+await $`ssh ${host} mv -f ${dir}/gcb.new ${dir}/gcb`;
 
 // 4. Ship the static frontend. Remove the remote dir first so a re-deploy
 //    replaces it wholesale instead of nesting a dist/dist inside it.
