@@ -1,97 +1,83 @@
-# CLAUDE.md
+# Grid Coloring Book
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
-## Project
-
-Grid Coloring Book is a self-hosted web app for creating color-by-coordinates puzzle worksheets. It's a rewrite of the [`GridColoringPages`](../GridColoringPages) Qt 6 desktop app, intended to run on a Raspberry Pi and be reachable from any device on the home LAN. The canonical `.gcp` file format is shared with the desktop app and round-trips losslessly.
-
-The current code is the **frontend only**. The Fastify + SQLite backend described in the spec is stubbed by an in-browser store (`src/state/store.ts`) whose shape mirrors the eventual REST API — swapping in a real client should be a single import change.
+Self-hosted web app for creating color-by-coordinates puzzle worksheets — a web
+rewrite of the `GridColoringPages` Qt 6 desktop app, running on a Raspberry Pi and
+reachable from any device on the home LAN. The canonical `.gcp` file format is shared
+with the desktop app and round-trips losslessly. It is **full-stack**: a React + Vite
+frontend plus a **Bun-native backend** (`server/`, using `Bun.serve` + `bun:sqlite`)
+that serves the built app and a REST `/api` storing every drawing in one SQLite file.
+The frontend talks to it through a typed HTTP client (`src/api/client.ts`) wrapped by a
+reactive store (`src/state/drawingsStore.ts`) — there is no more browser `localStorage`
+persistence.
 
 ## Source of truth
+[`docs/superpowers/specs/2026-05-20-grid-coloring-book-design.md`](docs/superpowers/specs/2026-05-20-grid-coloring-book-design.md)
+is the design spec. Before non-trivial changes, check §3 (module responsibilities —
+the data + render layer is intentionally framework-agnostic), §6 (tool set + the
+canonical 16-color palette and friendly-name table), and §15 (visual & UX direction —
+the Montessori workbook aesthetic and the signature two-tone selection ring, which must
+stay consistent across active tool, active swatch, canvas hover cell, and the
+"Selected" indicator). The spec leads; the KB below describes the code as built.
 
-[`docs/superpowers/specs/2026-05-20-grid-coloring-book-design.md`](docs/superpowers/specs/2026-05-20-grid-coloring-book-design.md) is the design spec. Before making non-trivial changes, check it — especially:
+The **backend** (Bun server, server-side persistence, deployment) is specified in
+[`docs/superpowers/specs/2026-06-09-bun-server-backend-design.md`](docs/superpowers/specs/2026-06-09-bun-server-backend-design.md),
+which supersedes the original spec's backend rows (§2), architecture (§3), deployment
+(§9), and backend-testing (§11) — those described a since-replaced Fastify/Node/Docker plan.
 
-- §3 module responsibilities (data + render layer is intentionally framework-agnostic),
-- §6 tool set + the canonical 16-color palette and friendly-name table,
-- §15 visual & UX direction (Montessori workbook aesthetic; the two-tone selection ring is the app's signature affordance and must remain consistent across active tool, active swatch, canvas hover cell, and the "Selected" indicator).
-
-## Commands
-
+## Build
+The toolchain is **Bun** (package manager, runner, test runner for the server, and the
+production runtime). Bun installs to `~/.bun/bin`; if a shell can't find `bun`/`bunx`,
+prepend it to PATH (see `docs/superpowers/plans/2026-06-09-bun-server/knowledge/run-bun-commands.md`).
 ```
-npm install               # install deps
-npm run dev               # Vite dev server (defaults to port 5173)
-npm run build             # tsc --noEmit, then vite build → dist/
-npm run preview           # serve the production build locally
+bun install
+bun run setup        # mint .env with a random server port (once per install)
+bun run dev          # Vite (5173) + the Bun API server together (scripts/dev.ts)
+bun run build        # tsc --noEmit && vite build → dist/
+bun run start        # prod: one Bun process serves dist/ + /api on $GCB_PORT
+bun run compile      # cross-compile an arm64 single binary → dist-server/gcb
+bun run deploy       # build + compile + scp to the Pi + restart the systemd service
+bun run test         # vitest run (frontend + pure-model)
+bun run test:server  # bun test server/ (server tests — need the Bun runtime for bun:sqlite)
+bunx tsc --noEmit                          # type-check the frontend (tsconfig.json)
+bunx tsc -p tsconfig.server.json --noEmit  # type-check the server (no-DOM, bun-types)
+# NEVER run tsc without --noEmit — see docs/kb/GOTCHAS.md
 ```
-
-There is no test runner wired up yet. Per spec §11, planned: `vitest` for the pure-model layer, `vitest + @testing-library/react` for components, `playwright` for one end-to-end smoke.
-
-## Important gotcha: `tsc -b` will break the dev server
-
-`tsconfig.json` sets `"noEmit": true` and the `build` script uses `tsc --noEmit && vite build` for a reason. **Never** invoke `tsc -b` or any `tsc` command without `--noEmit` in this project. It emits `.js` files alongside the `.tsx` sources, Vite's resolver then prefers the `.js`, and HMR silently serves stale modules — edits to `.tsx` files appear to have no effect. If you ever see "my edit didn't take effect" symptoms here, first check for shadow files with `find src -name '*.js'` and delete them.
+Server tests run under `bun test` (they import `bun:sqlite`); the frontend/model suite
+runs under Vitest. The two test runners do not mix. See `README.md` for Raspberry Pi
+deployment (single binary + systemd).
 
 ## Architecture
+Strict layering, foundational modules first. Each directory has an `INDEX.md`.
 
-### Layering (strict)
+- `shared/` — canonical `.gcp` `Document` type (+ `DrawingMeta`, `StoredDrawing`), shared by client and server
+- `src/model/` — pure data + algorithms over `Document` (no React/DOM)
+- `src/render/` — framework-agnostic Canvas2D paint routines
+- `server/` — **Bun-native backend**: `Bun.serve` REST `/api` + static `dist/` (SPA fallback), `bun:sqlite` storage, zod validation, optional bearer auth
+- `src/api/` — typed async HTTP client over `/api` (the client's only server-aware module)
+- `src/state/` — reactive store (`drawingsStore`) over the HTTP client: `useDrawings`/`useDrawing` + mutations + a list-invalidation bus
+- `src/hooks/` — React helpers (the undo stack); documented in `src/INDEX.md`
+- `src/components/` — React UI primitives (canvas, palette, dialogs)
+- `src/routes/` — the Gallery, Editor, and Print route surfaces
+- `src/` (`App.tsx`, `main.tsx`) — bootstrap + routing
+- `src/styles/` — design tokens + app/print CSS
+- `scripts/` — Bun scripts: `setup.ts` (.env), `dev.ts` (dev orchestrator), `deploy.ts` (SSH deploy)
 
-```
-src/model/          framework-agnostic, pure data + algorithms
-src/render/         framework-agnostic Canvas2D paint routines
-src/hooks/          React-specific helpers
-src/components/     React UI primitives (each has a paired .css)
-src/routes/         the three route surfaces (Gallery, Editor, Print)
-src/state/          in-browser store stub (will be replaced by src/api/)
-src/styles/         design tokens + app-wide CSS
-shared/             types compiled into both client and (future) server
-```
+Cross-cutting patterns: see `docs/kb/CROSS_CUTTING.md`.
 
-`src/model/` and `src/render/` deliberately have **no React imports**. The paint routines (`paintEditor`, `paintPuzzle`) take a `CanvasRenderingContext2D` plus view dimensions — that lets the same code target the screen `<canvas>`, an `OffscreenCanvas` for PNG export, and (via a future `PdfDrawContext` adapter, see §5) a `pdf-lib` page. Keep this discipline when adding rendering features.
+## Knowledge base
+Each module directory listed in the Architecture section contains an `INDEX.md`
+describing its purpose, key abstractions, concurrency model, resource lifecycle,
+gotchas, and dependencies. Use these to navigate the codebase, understand module
+responsibilities, and locate relevant code.
 
-### The `.gcp` document
+- `docs/kb/CONVENTIONS.md` — development patterns, strict layering, immutability, coding standards.
+- `docs/kb/GOTCHAS.md` — cross-cutting traps: the `tsc` no-emit rule, undo/state pitfalls, touch-canvas, image-import calibration.
+- `docs/kb/CROSS_CUTTING.md` — patterns spanning modules: the `Document` contract, canvas paint, undo grouping, theming.
+- `docs/kb/BUILD.md` — commands, path aliases, dependencies, LAN preview / deployment.
+- `docs/kb/TESTING.md` — Vitest setup, running single tests, the property-based model suite.
 
-Defined once in [`shared/types.ts`](shared/types.ts) as `Document`. It's identical to the desktop app's on-disk schema:
+**When the KB is enough**: architectural questions ("what lives where", module boundaries, dependencies, concurrency model), high-level modification recipes ("which files to touch to add an X"), and pointers into documented comment blocks.
 
-```ts
-type Document = {
-  version: 1;
-  title: string;
-  cols: number;
-  rows: number;
-  palette: { name: string; rgb: string }[];
-  cells: Record<`${number},${number}`, number>;   // sparse, palette index
-};
-```
+**When to skip the KB and read source directly**: questions needing exact constants (the OkLab matching weights), the precise palette order, line-numbered sequences, or any "what are the exact contents of region R" lookup. The KB summarizes these and loses precision. Treat it as a routing aid that bottoms out in source.
 
-Update helpers in [`src/model/document.ts`](src/model/document.ts) are pure and return new `Document` values — never mutate in place. The undo stack relies on referential change to detect updates.
-
-### Undo grouping (per stroke)
-
-A drag in the editor produces many cell mutations but should appear as **one** undo entry. The mechanism in [`src/routes/Editor.tsx`](src/routes/Editor.tsx):
-
-- `useUndoStack` exposes both `set` (pushes onto the undo stack) and `replace` (mutates the top of the stack without pushing).
-- A `strokeBoundaryRef` flag is flipped on `onStrokeStart` from `GridCanvas`.
-- The first `onApply` of a stroke calls `set` and clears the flag; subsequent applies in the same stroke call `replace`.
-- `onStrokeEnd` is a no-op for the undo stack but used by callers that care about commit boundaries (e.g., autosave debouncing).
-
-When adding new edit operations (e.g., a multi-cell tool), follow the same pattern — start the stroke, accumulate changes, end the stroke.
-
-### Routing + theming
-
-Three routes only: `/` (Gallery), `/d/:id` (Editor), `/d/:id/print` (Print). The `id` is a synthetic string from the store. The store auto-creates a record if you navigate to an unknown id with edits — see `createDrawing` flow in `Editor.tsx`.
-
-Theming is passive — the app follows the OS `prefers-color-scheme` setting via media queries in [`src/styles/tokens.css`](src/styles/tokens.css) and a few component CSS files. There is no in-app toggle and no `data-theme` attribute.
-
-### Touch + canvas
-
-`touch-action: none` on the canvas suppresses browser pinch/scroll/long-press menu over the grid. Long-press = erase (300 ms threshold) is implemented manually in [`src/components/GridCanvas.tsx`](src/components/GridCanvas.tsx) — see `longPressRef`. Pinch-zoom of the surrounding page is intentionally NOT intercepted (§7).
-
-### Design tokens
-
-All colors, typography, motion, and shadows live in [`src/styles/tokens.css`](src/styles/tokens.css). Light and dark variants are co-located. Component CSS files reference tokens by name (`var(--paper)`, `var(--ink)`, etc.) — do not hard-code hex values in component CSS. The paper grain texture is an inline SVG noise filter in the same file.
-
-Fonts are loaded from Google Fonts via `<link>` in [`index.html`](index.html). The display face is **Fraunces** (variable, with the SOFT axis turned up via `--fvar-soft`); body is **Atkinson Hyperlegible**; mono is **IBM Plex Mono**. Do not introduce other fonts without an explicit reason — the typography is part of the aesthetic identity per §15.
-
-### Mock data
-
-[`src/data/mockDrawings.ts`](src/data/mockDrawings.ts) seeds the gallery with six hand-pixeled drawings on first load. They hydrate into `localStorage` under `gcb:state:v1` and are then mutated by the user. Once the real backend exists, swap [`src/state/store.ts`](src/state/store.ts) for an API client of the same shape and the mocks vanish.
+When changing a module's public API or its concurrency/lifecycle model, update its `INDEX.md` in the same commit.

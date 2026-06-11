@@ -1,0 +1,34 @@
+# .kbignore — paths the knowledge-base generator should skip
+#
+# Syntax is gitignore-compatible:
+#   - glob patterns (*, **, ?)
+#   - `#` starts a comment
+#   - trailing `/` marks a directory pattern
+#   - `!` re-includes something previously excluded
+#
+# Built-in defaults are ALWAYS applied even if this file is empty — you cannot
+# turn them off here, only extend them. The defaults are listed below
+# (commented out) for reference; uncomment a `!`-negation only if you want to
+# RE-INCLUDE one of them.
+
+# ── Built-in defaults (already in effect — shown for reference only) ─────────
+# node_modules/  .git/  vendor/  dist/  build/  out/  target/  obj/
+# coverage/  .next/  .cache/  .turbo/  .venv/  venv/  __pycache__/
+# .idea/  .vscode/
+# *.lock  package-lock.json  yarn.lock  pnpm-lock.yaml
+# *.min.js  *.min.css  *.map  *.generated.*
+# *.png  *.jpg  *.svg  *.woff*  *.ttf  *.mp4  *.pdf  *.zip
+
+# ── Suggested from .gitignore (uncomment to exclude from KB analysis) ────────
+# *.tsbuildinfo
+# .vite/
+
+# ── Detected directories worth considering (uncomment to exclude) ────────────
+# test/             # vitest setup + harness (not product code)
+# docs/             # design spec lives here (docs/superpowers/specs)
+# src/data/         # seed mock drawings (hand-pixeled fixtures)
+
+# ── Common test file patterns (uncomment to exclude) ─────────────────────────
+# *.test.ts
+# *.test.tsx
+# *.spec.ts
