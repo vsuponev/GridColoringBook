@@ -10,6 +10,16 @@ html, body, #root {
   padding: 0;
 }
 
+/* Opt out of the browser's horizontal swipe/overscroll-to-navigate gesture.
+   Without this, drag-selecting text inside a field (e.g. the New-drawing title)
+   auto-scrolls the field to its edge; the overscroll then chains up to the
+   viewport and the browser reads it as a history "back". This app has no
+   legitimate horizontal page scroll, so disabling it on the x-axis is safe and
+   leaves vertical scrolling / pull-to-refresh untouched. */
+html, body {
+  overscroll-behavior-x: none;
+}
+
 body {
   font-family: var(--font-body);
   font-size: 16px;
