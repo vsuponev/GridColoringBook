@@ -13,8 +13,10 @@ only local UI state; `Document` mutations happen up in [[routes]].
 - **`Toolbar` / `PalettePanel` / `StatusBar`** — editor chrome. `PalettePanel` is the
   swatch radiogroup (click = use, double-click = edit) and the signature "Selected"
   active-swatch indicator.
-- **`Dialog`** — portal-based modal (Esc + backdrop close). `ConfirmDialog`,
-  `NewDialog`, `ResizeDialog`, `ColorEditDialog`, and `ImportImageDialog` build on it.
+- **`Dialog`** — portal-based modal; dismiss on Esc or a backdrop click whose press
+  *and* release both land on the backdrop (so a text selection dragged out of the
+  dialog does not close it). `ConfirmDialog`, `NewDialog`, `ResizeDialog`,
+  `ColorEditDialog`, and `ImportImageDialog` build on it.
 - **`ColorEditDialog`** — HSL mixer with generated harmony "picks" (curated fallback
   when the current color is degenerate gray / near-black / near-white).
 - **`ImportImageDialog`** — wraps [[model]] `imageImport`: decode → sample → live
